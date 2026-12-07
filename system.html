@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SYNOPTICS // System Directory</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <link rel="stylesheet" href="./styles.css?v=8">
+
+    <script src="./house.js?v=8" defer></script>
+</head>
+
+<body>
+
+<!-- =====================================
+     SYNOPTICS // DIAGNOSTICS
+====================================== -->
+
+<div id="debugPanel" hidden style="
+    position:fixed;
+    bottom:10px;
+    right:10px;
+    z-index:999999;
+    width:280px;
+    max-width:calc(100% - 20px);
+    background:#080808;
+    border:1px solid #995052;
+    color:#e0aaa0;
+    padding:12px;
+    font:11px monospace;
+    max-height:200px;
+    overflow:auto;
+">
+
+    <div>SYNOPTICS // DIAGNOSTICS</div>
+
+    <hr>
+
+    <pre id="debugOutput">DIAGNOSTIC PANEL ACTIVE.
+WAITING FOR SYSTEM...</pre>
+
+    <button
+        type="button"
+        onclick="document.getElementById('debugOutput').textContent='DIAGNOSTICS CLEARED.\n'"
+        style="
+            background:#381719;
+            border:1px solid #995052;
+            color:#e0aaa0;
+            font:10px monospace;
+            padding:4px 8px;
+            cursor:pointer;
+        "
+    >CLEAR LOG</button>
+
+</div>
+
+
+<!-- =====================================
+     HEADER AND MAIN CONTENT
+====================================== -->
+
+<div class="site-container">
+
+    <header class="text-center">
+
+        <h1>SYSTEM DIRECTORY</h1>
+
+        <p>INTERNAL FILE INDEX // UNLISTED</p>
+
+        <p class="small-text">
+            SYNOPTICS OPERATING ENVIRONMENT
+        </p>
+
+    </header>
+
+
+    <main class="content-box">
+
+        <!-- SYSTEM INFORMATION -->
+
+        <section class="pixel-box">
+
+            <p class="small-text">SYSTEM INFORMATION</p>
+
+            <p>Environment: SYNOPTICS</p>
+            <p>Version: 1.04</p>
+            <p>Registered user: MICHAEL</p>
+            <p>Connection: ESTABLISHED</p>
+            <p>Directory access: PARTIAL</p>
+
+        </section>
+
+
+        <!-- DIRECTORY LIST -->
+
+        <section>
+
+            <h2>Available directories</h2>
+
+            <p>Select a directory to view its contents.</p>
+
+            <p class="small-text">
+                SOME DIRECTORIES REQUIRE ADDITIONAL PERMISSION.
+            </p>
+
+
+            <!-- ARCHIVE -->
+
+            <div class="pixel-box directory-box" id="archive">
+
+                <h3>/archive/</h3>
+
+                <p class="small-text">
+                    Photographs and recovered files.
+                </p>
+
+                <p class="offline">ACCESS RESTRICTED.</p>
+
+                <form class="directory-form" data-directory="archive">
+
+                    <label for="archivePassword">
+                        Directory password:
+                    </label>
+
+                    <input
+                        type="password"
+                        id="archivePassword"
+                        autocomplete="off"
+                        required
+                    >
+
+                    <button class="retro-button" type="submit">
+                        Open directory
+                    </button>
+
+                    <p class="small-text directory-message" aria-live="polite">
+                        Awaiting authorization.
+                    </p>
+
+                </form>
+
+                <div class="directory-content" id="archiveContent" hidden>
+
+                    <hr>
+
+                    <p class="small-text">CONTENTS RECOVERED</p>
+
+                    <p>photo_01.jpg</p>
+                    <p>photo_02.jpg</p>
+                    <p>photo_03.jpg</p>
+
+                    <p class="offline">
+                        photo_04.jpg // FILE UNAVAILABLE
+                    </p>
+
+                    <hr>
+
+                    <p>Four files were originally stored here.</p>
+
+                    <p>The third image has been modified.</p>
+
+                    <p class="small-text">
+                        MODIFICATION DATE: UNKNOWN
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <!-- MEMORY -->
+
+            <div class="pixel-box directory-box" id="memory">
+
+                <h3>/memory/</h3>
+
+                <p class="small-text">
+                    User records and saved information.
+                </p>
+
+                <p class="offline">ACCESS RESTRICTED.</p>
+
+                <form class="directory-form" data-directory="memory">
+
+                    <label for="memoryPassword">
+                        Directory password:
+                    </label>
+
+                    <input
+                        type="password"
+                        id="memoryPassword"
+                        autocomplete="off"
+                        required
+                    >
+
+                    <button class="retro-button" type="submit">
+                        Open directory
+                    </button>
+
+                    <p class="small-text directory-message" aria-live="polite">
+                        Awaiting authorization.
+                    </p>
+
+                </form>
+
+                <div class="directory-content" id="memoryContent" hidden>
+
+                    <hr>
+
+                    <p class="small-text">USER RECORDS</p>
+
+                    <p>USER: MICHAEL</p>
+                    <p>STATUS: REGISTERED</p>
+                    <p>LAST ACTIVITY: 04/17/2001</p>
+
+                    <hr>
+
+                    <p>SECONDARY USER: UNKNOWN</p>
+                    <p>STATUS: UNREGISTERED</p>
+                    <p>LAST ACTIVITY: CURRENT SESSION</p>
+
+                    <hr>
+
+                    <p>
+                        There is no secondary user registered
+                        on this computer.
+                    </p>
+
+                    <p class="small-text">
+                        MEMORY RECORD CONFLICT DETECTED.
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <!-- HOUSE -->
+
+            <div class="pixel-box directory-box" id="house">
+
+                <h3>/house/</h3>
+
+                <p class="small-text">
+                    Local directory. Original permissions unknown.
+                </p>
+
+                <p class="offline">ACCESS RESTRICTED.</p>
+
+                <form class="directory-form" data-directory="house">
+
+                    <label for="housePassword">
+                        Directory password:
+                    </label>
+
+                    <input
+                        type="password"
+                        id="housePassword"
+                        autocomplete="off"
+                        required
+                    >
+
+                    <button class="retro-button" type="submit">
+                        Open directory
+                    </button>
+
+                    <p class="small-text directory-message" aria-live="polite">
+                        Awaiting authorization.
+                    </p>
+
+                </form>
+
+                <div class="directory-content" id="houseContent" hidden>
+
+                    <hr>
+
+                    <p class="small-text">
+                        LOCAL DIRECTORY // RECOVERED
+                    </p>
+
+                    <p>LOCATION: UNKNOWN</p>
+                    <p>OWNER: NOT LISTED</p>
+                    <p>ROOMS DETECTED: 05</p>
+                    <p>OCCUPANTS: 02</p>
+
+                    <hr>
+
+                    <p>
+                        This directory does not appear in
+                        the original file index.
+                    </p>
+
+                    <p>
+                        It was not created by the registered user.
+                    </p>
+
+                    <p class="offline">
+                        ONE OCCUPANT COULD NOT BE IDENTIFIED.
+                    </p>
+
+                    <p class="small-text">
+                        END OF RECOVERED RECORD.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <hr>
+
+
+        <!-- SYSTEM MESSAGE -->
+
+        <section class="pixel-box">
+
+            <p class="small-text">SYSTEM MESSAGE</p>
+
+            <p>Thank you for exploring the directory.</p>
+
+            <p>Your activity has been recorded.</p>
+
+            <p class="small-text">
+                You may return to your previous location.
+            </p>
+
+        </section>
+
+
+        <p>
+            <a href="links.html">RETURN TO PREVIOUS DIRECTORY</a>
+        </p>
+
+        <p class="small-text">END OF INDEX</p>
+
+    </main>
+
+
+    <!-- FOOTER -->
+
+    <footer class="text-center">
+
+        <p>SYNOPTICS // INTERNAL SYSTEM</p>
+
+        <p>DIRECTORY ACCESS: PARTIAL</p>
+
+        <p class="small-text">
+            THIS PAGE IS NOT LISTED IN THE MAIN INDEX.
+        </p>
+
+    </footer>
+
+</div>
+
+
+<!-- =====================================
+     HOUSE TRANSITION OVERLAY
+====================================== -->
+
+<div id="houseSequence" aria-hidden="true">
+
+    <div id="blackoutCurtain">
+
+        <svg
+            id="spiralSVG"
+            viewBox="0 0 1000 1000"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+        >
+
+            <path
+                id="spiralPath"
+                pathLength="1"
+                d="
+                    M 500 500
+                    L 500 450
+                    L 550 450
+                    L 550 550
+                    L 450 550
+                    L 450 400
+                    L 600 400
+                    L 600 600
+                    L 400 600
+                    L 400 350
+                    L 650 350
+                    L 650 650
+                    L 350 650
+                    L 350 300
+                    L 700 300
+                    L 700 700
+                    L 300 700
+                    L 300 250
+                    L 750 250
+                    L 750 750
+                    L 250 750
+                    L 250 200
+                    L 800 200
+                    L 800 800
+                    L 200 800
+                    L 200 150
+                    L 850 150
+                    L 850 850
+                    L 150 850
+                    L 150 100
+                    L 900 100
+                    L 900 900
+                    L 100 900
+                    L 100 50
+                    L 950 50
+                    L 950 950
+                    L 50 950
+                    L 50 0
+                    L 1000 0
+                "
+            />
+
+        </svg>
+
+    </div>
+
+
+    <!-- TERMINAL AND DOOR -->
+
+    <div id="houseTerminal">
+
+        <pre id="asciiDoor"></pre>
+
+    </div>
+
+</div>
+
+
+<!-- =====================================
+     BOOTSTRAP
+====================================== -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
+<!-- =====================================
+     DIAGNOSTIC ENGINE
+====================================== -->
+
+<script>
+
+function debugLog(message) {
+
+    const output = document.getElementById("debugOutput");
+
+    if (!output) return;
+
+    output.textContent += "\n" + message;
+
+    output.scrollTop = output.scrollHeight;
+
+}
+
+debugLog("INLINE JAVASCRIPT: WORKING");
+debugLog("SYSTEM DIRECTORY: INITIALIZED");
+
+
+//<!-- =====================================
+//       DIRECTORY PASSWORD SYSTEM
+//====================================== -->
+
+(function () {
+
+    const directoryPassword = "greenhouse";
+
+    debugLog("PASSWORD SYSTEM: INITIALIZING");
+
+    document.querySelectorAll(".directory-form").forEach(form => {
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const directory = form.dataset.directory;
+
+            const input = form.querySelector("input");
+            const message = form.querySelector(".directory-message");
+            const button = form.querySelector("button");
+
+            const content = document.getElementById(
+                directory + "Content"
+            );
+
+            const enteredPassword = input.value.trim().toLowerCase();
+
+            debugLog("DIRECTORY REQUEST: " + directory);
+
+
+            // INCORRECT PASSWORD
+
+            if (enteredPassword !== directoryPassword) {
+
+                message.textContent = "INCORRECT PASSWORD.";
+                message.style.color = "#a94c52";
+
+                input.value = "";
+
+                debugLog("PASSWORD: REJECTED");
+
+                return;
+
+            }
+
+
+            // CORRECT PASSWORD
+
+            message.textContent = "ACCESS GRANTED.";
+            message.style.color = "#d69a8e";
+
+            debugLog("PASSWORD: ACCEPTED");
+
+
+            // HOUSE DIRECTORY
+
+            if (directory === "house") {
+
+                debugLog("HOUSE TRANSITION: CHECKING");
+
+                if (typeof window.startHouseSequence !== "function") {
+
+                    message.textContent =
+                        "ACCESS GRANTED. TRANSITION ERROR.";
+
+                    debugLog("ERROR: HOUSE FUNCTION UNAVAILABLE");
+
+                    return;
+
+                }
+
+                const requiredElements = [
+                    "houseSequence",
+                    "blackoutCurtain",
+                    "spiralSVG",
+                    "spiralPath",
+                    "houseTerminal",
+                    "asciiDoor"
+                ];
+
+                const missingElements = requiredElements.filter(id =>
+                    !document.getElementById(id)
+                );
+
+                if (missingElements.length > 0) {
+
+                    message.textContent =
+                        "ACCESS GRANTED. TRANSITION ELEMENT ERROR.";
+
+                    debugLog(
+                        "MISSING ELEMENTS: " +
+                        missingElements.join(", ")
+                    );
+
+                    return;
+
+                }
+
+                input.disabled = true;
+                button.disabled = true;
+
+                button.textContent = "Entering structure";
+
+                try {
+
+                    debugLog("TRANSITION: STARTING");
+
+                    await window.startHouseSequence();
+
+                    debugLog("TRANSITION: DOOR READY");
+
+                    message.textContent =
+                        "ACCESS GRANTED. AWAITING ENTRY.";
+
+                } catch (error) {
+
+                    console.error("HOUSE TRANSITION FAILED:", error);
+
+                    debugLog("ERROR: " + error.message);
+
+                    message.textContent =
+                        "ACCESS GRANTED. TRANSITION FAILED.";
+
+                    message.style.color = "#a94c52";
+
+                    input.disabled = false;
+                    button.disabled = false;
+
+                    button.textContent = "Retry transition";
+
+                }
+
+                return;
+
+            }
+
+
+            // ARCHIVE AND MEMORY
+
+            if (content) {
+
+                content.hidden = false;
+
+            }
+
+            input.disabled = true;
+            button.disabled = true;
+
+            button.textContent = "Directory opened";
+
+            debugLog("DIRECTORY OPENED: " + directory);
+
+        });
+
+    });
+
+    debugLog("PASSWORD SYSTEM: READY");
+
+})();
+
+
+// <!-- =====================================
+    // SYSTEM DIAGNOSTICS CHECK
+// ====================================== -->
+
+window.addEventListener("load", function () {
+
+    debugLog("SYSTEM: PAGE LOADED");
+
+    debugLog(
+        "HOUSE.JS: " +
+        typeof window.startHouseSequence
+    );
+
+    if (typeof window.startHouseSequence === "function") {
+
+        debugLog("HOUSE TRANSITION: AVAILABLE");
+
+    } else {
+
+        debugLog("ERROR: HOUSE TRANSITION UNAVAILABLE");
+
+    }
+
+
+    // HIDE DIAGNOSTIC PANEL AFTER INITIALIZATION
+
+    const debugPanel = document.getElementById("debugPanel");
+
+    if (debugPanel) {
+
+        debugPanel.style.display = "none";
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

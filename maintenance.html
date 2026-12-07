@@ -1,0 +1,5109 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>/</title>
+
+    <style>
+      * {
+          box-sizing: border-box;
+      }
+
+      body {
+          margin: 0;
+          padding: 35px 45px;
+          background: #000;
+          color: #aaa;
+          font-family: "Courier New", monospace;
+          font-size: 14px;
+          line-height: 1.8;
+      }
+
+      .document {
+          max-width: 720px;
+          margin: 0;
+          padding-bottom: 100px;
+      }
+
+      h1 {
+          font-size: 17px;
+          font-weight: normal;
+          letter-spacing: 3px;
+          color: #ccc;
+          margin-bottom: 5px;
+      }
+
+      h2 {
+          font-size: 13px;
+          font-weight: normal;
+          color: #999;
+          letter-spacing: 1px;
+          margin-top: 35px;
+          margin-bottom: 12px;
+      }
+
+      p {
+          margin: 7px 0;
+      }
+
+      .metadata, .timestamp {
+          color: #555;
+          font-size: 11px;
+      }
+
+      /* TYPEWRITER */
+
+      .compile {
+          visibility: hidden;
+      }
+
+      .compile.visible {
+          visibility: visible;
+      }
+
+      .cursor::after {
+          content: "";
+          display: inline-block;
+          width: 8px;
+          height: 14px;
+          background: #aaa;
+          margin-left: 3px;
+          vertical-align: -2px;
+          animation: blink 1s steps(2,start) infinite;
+      }
+
+      @keyframes blink {
+          0%,49% { opacity: 1; }
+          50%,100% { opacity: 0; }
+      }
+
+      /* SESSION NUMBER */
+
+      #sessionNumber {
+          position: fixed;
+          top: 18px;
+          right: 25px;
+          color: #777;
+          font-size: 15px;
+          z-index: 20;
+      }
+
+      /* NEW SESSION POPUP */
+
+      #notification {
+          position: fixed;
+          inset: 0;
+          z-index: 80;
+
+          display: flex;
+          align-items: center;
+          justify-content: center;
+
+          background: rgba(0,0,0,0.85);
+
+          opacity: 0;
+          visibility: hidden;
+
+          transition: opacity .8s ease,
+                      visibility .8s ease;
+      }
+
+      #notification.show {
+          opacity: 1;
+          visibility: visible;
+      }
+
+      .popup-window {
+          width: min(360px, 85vw);
+          padding: 25px;
+
+          background: #050505;
+          border: 1px solid #444;
+
+          box-shadow: 0 0 35px rgba(255,255,255,0.05);
+
+          animation: popupAppear 1.2s ease;
+      }
+
+      .notification-title {
+          color: #777;
+          font-size: 10px;
+          letter-spacing: 2px;
+
+          padding-bottom: 12px;
+          border-bottom: 1px solid #222;
+      }
+
+      .notification-text {
+          color: #aaa;
+          font-size: 12px;
+          line-height: 2;
+
+          margin-top: 20px;
+      }
+
+      #openSession {
+          margin-top: 25px;
+          padding: 9px 12px;
+
+          background: transparent;
+          border: 1px solid #333;
+
+          color: #888;
+          font-family: inherit;
+          font-size: 10px;
+
+          cursor: pointer;
+      }
+
+      #openSession:hover {
+          color: white;
+          border-color: #888;
+      }
+
+      @keyframes popupAppear {
+          from {
+              opacity: 0;
+              transform: scale(.94);
+          }
+
+          to {
+              opacity: 1;
+              transform: scale(1);
+          }
+      }
+
+      /* OBSERVATION LAYOUT */
+
+      .observation-block {
+          margin-bottom: 30px;
+          padding-bottom: 12px;
+          overflow: hidden;
+      }
+
+      /* Blocks stay out of the page until the typewriter reaches them. */
+      .observation-block:not(.revealed) {
+          display: none;
+      }
+
+      .observation-block.folded {
+          display: none;
+      }
+
+      .observation-block h2 {
+          margin-top: 25px;
+          margin-bottom: 3px;
+          color: #aaa;
+      }
+
+      .observation-block .timestamp {
+          display: block;
+          margin-bottom: 8px;
+          color: #555;
+          font-size: 11px;
+      }
+
+      .observation-block p {
+          margin: 4px 0;
+      }
+
+      /* Empty lines in an entry act as spacers. */
+      .observation-block p:empty {
+          min-height: 1em;
+      }
+
+      .observation-block.archived {
+          border-left: 1px solid #292929;
+          padding-left: 12px;
+      }
+
+      .observation-block.current {
+          border-left: 1px solid #555;
+          padding-left: 12px;
+      }
+
+      /* IMPORTANT STATEMENTS */
+
+      .important {
+          color: #fff;
+          font-weight: bold;
+          text-shadow: 0 0 5px rgba(255, 255, 255, 0.18);
+      }
+
+      /* THE UNDATED ENTRY */
+
+      .undated h2 {
+          color: #777;
+          letter-spacing: 2px;
+      }
+
+      .undated .important {
+          color: #8f1111;
+      }
+
+      /* OBSERVATION ARCHIVE */
+
+      #observationArchive {
+          margin: 30px 0 35px;
+          padding: 12px 0;
+          border-top: 1px solid #171717;
+          border-bottom: 1px solid #171717;
+      }
+
+      .archive-heading {
+          color: #444;
+          font-size: 10px;
+          letter-spacing: 2px;
+          margin-bottom: 12px;
+      }
+
+      #observationBookmarks {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 7px;
+      }
+
+      .observation-bookmark {
+          background: #080808;
+          border: 1px solid #222;
+          padding: 5px 9px;
+          color: #666;
+          font-family: inherit;
+          font-size: 10px;
+          cursor: pointer;
+          transition: border-color .2s, color .2s;
+      }
+
+      .observation-bookmark:hover {
+          color: #bbb;
+          border-color: #555;
+      }
+
+      .observation-bookmark.active {
+          color: #ccc;
+          border-color: #777;
+      }
+
+      /* PAUSE CONTROLS */
+
+      #observationControls {
+          position: fixed;
+          left: 20px;
+          bottom: 20px;
+          z-index: 40;
+
+          display: flex;
+          gap: 8px;
+      }
+
+      #observationControls button {
+          background: #080808;
+          border: 1px solid #292929;
+
+          color: #666;
+          padding: 9px 11px;
+
+          font-family: inherit;
+          font-size: 10px;
+
+          cursor: pointer;
+      }
+
+      #observationControls button:hover {
+          color: #ddd;
+          border-color: #777;
+      }
+
+      /* SKULL ENCOUNTER: surfaces faintly behind the record, then sinks */
+
+      #skullEncounter {
+          position: fixed;
+          inset: 0;
+          z-index: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          pointer-events: none;
+          user-select: none;
+          opacity: 0;
+          visibility: hidden;
+      }
+
+      #skullEncounter.visible {
+          visibility: visible;
+          animation: skullSurface 5.5s ease-in-out forwards;
+      }
+
+      #skullArt {
+          margin: 0;
+          color: #b8a09c;
+          font-family: monospace;
+          font-size: clamp(4px, 1vw, 11px);
+          line-height: 1.1;
+          white-space: pre;
+          text-align: center;
+      }
+
+      @keyframes skullSurface {
+          0%   { opacity: 0;    transform: scale(.97); filter: blur(3px); }
+          32%  { opacity: .14;  filter: blur(.4px); }
+          46%  { opacity: .05; }
+          54%  { opacity: .16; }
+          70%  { opacity: .1; }
+          100% { opacity: 0;    transform: scale(1.035); filter: blur(4px); }
+      }
+
+      /* ENDING FLASH */
+
+      #flash {
+          display: none;
+          position: fixed;
+          inset: 0;
+          background: #fff;
+          z-index: 90;
+      }
+
+      #flash.active {
+          display: block;
+          animation: terminalFlash 1.2s steps(1) forwards;
+      }
+
+      @keyframes terminalFlash {
+          0% { background: #fff; }
+          10% { background: #000; }
+          20% { background: #fff; }
+          35% { background: #000; }
+          50% { background: #181818; }
+          65% { background: #000; }
+          100% { background: #000; }
+      }
+
+      /* FINAL SECURITY MESSAGE */
+
+      #securityWarning {
+          display: none;
+          position: fixed;
+          inset: 0;
+          z-index: 100;
+
+          flex-direction: column;
+          justify-content: center;
+          align-items: center;
+
+          text-align: center;
+
+          background: #000;
+          color: #e0e0e0;
+
+          font-size: 13px;
+          line-height: 1.8;
+
+          padding: 30px;
+          overflow: auto;
+      }
+
+      #securityWarning.visible {
+          display: flex;
+      }
+
+      #securityWarning .security-title {
+          color: #ff3333;
+          font-size: 20px;
+          font-weight: bold;
+          letter-spacing: 3px;
+
+          margin-bottom: 22px;
+
+          text-shadow: 0 0 8px rgba(255, 0, 0, 0.35);
+      }
+
+      #securityWarning .security-code {
+          color: #ff5555;
+          font-size: 11px;
+          letter-spacing: 1.5px;
+          line-height: 2;
+
+          margin-bottom: 25px;
+      }
+
+      #securityWarning p {
+          color: #dedede;
+          margin: 8px 0;
+          max-width: 520px;
+      }
+
+      #securityWarning .security-final {
+          color: #ff3333;
+          font-weight: bold;
+          letter-spacing: 4px;
+          font-size: 16px;
+
+          margin-top: 15px;
+
+          text-shadow: 0 0 10px rgba(255, 0, 0, 0.4);
+      }
+
+      /* MOBILE */
+
+      @media (max-width: 600px) {
+
+          body {
+              padding: 25px 20px;
+          }
+
+          #observationControls {
+              left: 10px;
+              bottom: 10px;
+              flex-direction: column;
+          }
+
+      }
+
+      /* =========================================
+         ATMOSPHERE AND ENCOUNTERS
+         ========================================= */
+
+      /* The document sits above the faint background messages. */
+      .document {
+          position: relative;
+          z-index: 1;
+      }
+
+      /* Strength of these is raised by JavaScript as observations progress. */
+      :root {
+          --scanlines: 0;
+          --static: 0;
+      }
+
+      #crt, #crt > div {
+          position: fixed;
+          inset: 0;
+          pointer-events: none;
+      }
+
+      #crt { z-index: 60; }
+
+      #scanlines {
+          background: repeating-linear-gradient(
+              to bottom,
+              rgba(255,255,255,0.09) 0,
+              rgba(255,255,255,0.09) 1px,
+              transparent 1px,
+              transparent 3px
+          );
+          opacity: var(--scanlines);
+          transition: opacity 6s linear;
+      }
+
+      #static {
+          opacity: var(--static);
+          animation: staticShift .9s steps(6) infinite;
+      }
+
+      #static.burst { opacity: calc(var(--static) * 3 + .025); }
+
+      @keyframes staticShift {
+          0%   { background-position: 0 0; }
+          25%  { background-position: 37px -61px; }
+          50%  { background-position: -53px 29px; }
+          75%  { background-position: 71px 43px; }
+          100% { background-position: 0 0; }
+      }
+
+      #dimmer { background: #000; opacity: 0; }
+
+      #tearBar {
+          position: fixed;
+          left: 0;
+          right: 0;
+          height: 3px;
+          opacity: 0;
+          background: rgba(255,255,255,0.12);
+      }
+
+      #crt #tearBar { inset: auto 0; }
+
+      #tearBar.red {
+          background: rgba(150, 10, 10, 0.35);
+          box-shadow: 0 0 12px rgba(150, 0, 0, 0.3);
+      }
+
+      /* BACKGROUND MESSAGES */
+
+      .background-message {
+          position: fixed;
+          z-index: 0;
+          pointer-events: none;
+          user-select: none;
+          max-width: 85vw;
+          color: #aaa;
+          font-size: 11px;
+          letter-spacing: 3px;
+          opacity: 0;
+          transition: opacity 1.2s ease;
+      }
+
+      .background-message.show { opacity: .2; }
+
+      /* UNAUTHORIZED CURSOR */
+
+      .ghost-cursor {
+          position: absolute;
+          width: 8px;
+          height: 14px;
+          background: #aaa;
+          pointer-events: none;
+          animation: blink 1s steps(2,start) infinite;
+      }
+
+      /* ARCHIVE FILING */
+
+      .observation-block.filing { overflow: hidden; }
+
+      .observation-bookmark.new { animation: bookmarkIn 1.2s ease; }
+
+      @keyframes bookmarkIn {
+          from { opacity: 0; border-color: #777; }
+          to   { opacity: 1; }
+      }
+
+      .observation-bookmark.missing { visibility: hidden; }
+
+      /* TEXT THAT SHOULD NOT BE THERE YET */
+
+      .compile.premature {
+          visibility: visible;
+          opacity: .22;
+      }
+
+      /* DOCUMENT DUPLICATION */
+
+      .document.duplicate {
+          position: absolute;
+          margin: 0;
+          z-index: 2;
+          opacity: .45;
+          pointer-events: none;
+          animation: duplicateJitter .35s steps(3) infinite;
+      }
+
+      @keyframes duplicateJitter {
+          0%   { transform: translate(0, 0); }
+          50%  { transform: translate(3px, -1px); }
+          100% { transform: translate(-2px, 1px); }
+      }
+
+      /* TELEPHONE */
+
+      #phoneEncounter {
+          position: fixed;
+          inset: 0;
+          z-index: 38; /* below the pause controls, so they stay usable */
+          display: flex;
+          flex-direction: column;
+          gap: 28px;
+          align-items: center;
+          justify-content: center;
+          background: #000;
+          opacity: 0;
+          visibility: hidden;
+          transition: opacity .9s ease, visibility .9s ease;
+      }
+
+      #phoneEncounter.visible {
+          opacity: 1;
+          visibility: visible;
+      }
+
+      #phoneArt {
+          width: min(220px, 55vw);
+          fill: #999;
+          shape-rendering: crispEdges;
+      }
+
+      #phoneArt.ringing #handset { animation: handsetShake .12s steps(2) infinite; }
+
+      @keyframes handsetShake {
+          0%   { transform: translate(-.4px, -.6px); }
+          100% { transform: translate(.4px, 0); }
+      }
+
+      #phoneCaption {
+          min-height: 1.8em;
+          padding: 0 20px;
+          text-align: center;
+          font-size: 12px;
+          letter-spacing: 3px;
+      }
+
+      /* AFTER THE END */
+
+      #afterword {
+          position: absolute;
+          bottom: 16px;
+          left: 0;
+          right: 0;
+          text-align: center;
+          font-size: 10px;
+          letter-spacing: 3px;
+          color: #aaa;
+          opacity: 0;
+          transition: opacity 5s ease;
+      }
+
+      #afterword.show { opacity: .2; }
+
+      /* Pausing freezes encounter animations along with the timers. */
+      body.frozen #skullEncounter,
+      body.frozen #phoneEncounter *,
+      body.frozen .document.duplicate {
+          animation-play-state: paused !important;
+      }
+
+      #securityWarning { justify-content: safe center; }
+
+      @media (max-width: 600px) {
+
+          #sessionNumber {
+              top: 8px;
+              right: 12px;
+              font-size: 11px;
+          }
+
+          body { padding-top: 32px; padding-bottom: 60px; }
+
+          #skullArt { font-size: .95vw; }
+
+          .observation-bookmark { padding: 8px 10px; }
+
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+
+          #static,
+          .document.duplicate,
+          #phoneArt.ringing #handset { animation: none !important; }
+
+          #dimmer, #tearBar { display: none !important; }
+
+      }
+
+      /* =========================================
+         DECAY: the record is gradually taken over.
+         body[data-phase] follows the furthest observation reached.
+         [data-phase] on a block follows that block's own number.
+         ========================================= */
+
+      body { transition: color 4s ease, background-color 6s ease; }
+
+      #flesh {
+          position: fixed;
+          inset: 0;
+          z-index: 0;
+          pointer-events: none;
+          opacity: var(--flesh, 0);
+          transition: opacity 6s ease;
+          background:
+              radial-gradient(ellipse at 100% 20%, rgba(120,8,16,.55), transparent 55%),
+              radial-gradient(ellipse at -5% 80%, rgba(95,5,14,.6), transparent 50%),
+              radial-gradient(ellipse at 55% 115%, rgba(135,40,35,.45), transparent 55%),
+              radial-gradient(ellipse at center, transparent 40%, rgba(60,0,8,.8) 100%);
+      }
+
+      .observation-block p.readout {
+          font-size: 12px;
+          letter-spacing: 1px;
+          color: #8d8d8d;
+          padding-left: 14px;
+          white-space: pre-wrap;
+      }
+
+      /* Middle */
+      .observation-block[data-phase="1"] h2 { color: #a98f8f; }
+      .observation-block[data-phase="1"] .timestamp { color: #6b3b3b; }
+      .observation-block[data-phase="1"] .important { color: #e5caca; text-shadow: 0 0 6px rgba(170,20,20,.45); }
+      .observation-block[data-phase="1"] p:nth-of-type(5n) { padding-left: 3px; }
+      .observation-block[data-phase="1"].current { border-left-color: #5a2020; }
+
+      body[data-phase="1"] .observation-bookmark:nth-child(4n) { border-color: #3b1414; }
+
+      /* Late */
+      body[data-phase="2"] { color: #b49c98; background: #070102; }
+      body[data-phase="2"] h1, body[data-phase="3"] h1 { color: #b9565a; }
+
+      .observation-block[data-phase="2"] h2 { color: #a8393e; letter-spacing: 2px; }
+      .observation-block[data-phase="2"] .timestamp { color: #7d2b2e; }
+      .observation-block[data-phase="2"] .important { color: #dc4a45; text-shadow: 0 0 8px rgba(160,0,10,.6); }
+      .observation-block[data-phase="2"] p:nth-of-type(3n) { transform: translateX(4px); }
+      .observation-block[data-phase="2"] p:nth-of-type(4n) { letter-spacing: .6px; color: #b77d78; }
+      .observation-block[data-phase="2"].current {
+          border-left: 3px solid #6a1219;
+          border-radius: 40% 0 0 55% / 12% 0 0 18%;
+      }
+
+      /* Final */
+      body[data-phase="3"] { color: #d0a49b; background: #110205; }
+
+      .observation-block[data-phase="3"] {
+          background: radial-gradient(ellipse at 20% 50%, rgba(110,12,20,.38), transparent 75%);
+      }
+      .observation-block[data-phase="3"] h2 { color: #e0564f; letter-spacing: 4px; text-shadow: 0 0 10px #70000a; }
+      .observation-block[data-phase="3"] .timestamp { color: #a64a45; }
+      .observation-block[data-phase="3"] .important { color: #ff6b5e; text-shadow: 0 1px 0 #55000a, 0 0 11px rgba(200,0,15,.75); }
+      .observation-block[data-phase="3"] p:nth-of-type(2n+1) { transform: translateX(3px) rotate(-.18deg); }
+      .observation-block[data-phase="3"] p:nth-of-type(3n) { transform: translateX(11px) rotate(.25deg); color: #d58478; }
+      .observation-block[data-phase="3"] p:nth-of-type(7n) { letter-spacing: 1.5px; }
+      .observation-block[data-phase="3"] p.readout { color: #e08a7c; border-bottom: 1px solid #4a0c12; }
+      .observation-block[data-phase="3"].current,
+      .observation-block[data-phase="3"].archived {
+          border-left: 4px solid #7c141c;
+          border-radius: 55% 0 0 40% / 9% 0 0 14%;
+          box-shadow: inset 14px 0 22px -14px #8d111c;
+      }
+
+      body[data-phase="2"] .observation-bookmark,
+      body[data-phase="3"] .observation-bookmark {
+          background: #160406;
+          border-color: #4d1117;
+          color: #a96a66;
+          border-radius: 42% 58% 45% 55% / 60% 45% 55% 40%;
+      }
+      body[data-phase="2"] #observationArchive,
+      body[data-phase="3"] #observationArchive { border-color: #3d0a0f; }
+      body[data-phase="2"] .archive-heading,
+      body[data-phase="3"] .archive-heading { color: #8a3538; }
+      body[data-phase="3"] #observationControls button { background: #1a0407; border-color: #5c121a; color: #b8736c; }
+      body[data-phase="3"] #sessionNumber { color: #c4554f; }
+
+      /* =========================================
+         RESTRICTED TERMINAL (extends the ending)
+         ========================================= */
+
+      #securityWarning #afterword { position: static; margin-top: 22px; }
+
+      #clavisTerminal {
+          display: none;
+          width: min(520px, 100%);
+          flex-shrink: 0;
+          margin-top: 28px;
+          padding: 18px;
+          text-align: left;
+          border: 1px solid #4a1217;
+          background: #080102;
+          box-shadow: 0 0 30px rgba(120,0,10,.18);
+      }
+
+      #clavisTerminal.open { display: block; animation: popupAppear 1.2s ease; }
+      #clavisTerminal.denied { animation: denied .5s steps(5); }
+
+      @keyframes denied {
+          0%, 100% { transform: none; background: #080102; }
+          25% { transform: translateX(-6px); background: #2a0206; }
+          60% { transform: translateX(5px); }
+      }
+
+      #securityWarning #clavisTerminal p { margin: 4px 0; color: #b98a86; font-size: 11px; letter-spacing: 1px; }
+
+      #clavisForm { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+
+      #clavisForm label { width: 100%; font-size: 10px; letter-spacing: 2px; color: #ff5555; }
+
+      #clavisInput {
+          flex: 1 1 200px;
+          min-width: 0;
+          padding: 9px 10px;
+          background: #000;
+          border: 1px solid #5a171d;
+          color: #f0d0cc;
+          font-family: inherit;
+          font-size: 16px;
+          letter-spacing: 2px;
+          text-transform: uppercase;
+      }
+
+      #clavisInput:focus { outline: 1px solid #c63b3b; }
+
+      #clavisTerminal button, #returnTerminal {
+          padding: 9px 12px;
+          background: transparent;
+          border: 1px solid #5a171d;
+          color: #c98d88;
+          font-family: inherit;
+          font-size: 10px;
+          letter-spacing: 2px;
+          cursor: pointer;
+      }
+
+      #clavisTerminal button:hover, #returnTerminal:hover { color: #fff; border-color: #c63b3b; }
+
+      #securityWarning #clavisTerminal #clavisResponse { min-height: 3.6em; color: #ff4a42; }
+
+      #returnTerminal {
+          display: none;
+          position: fixed;
+          right: 20px;
+          bottom: 20px;
+          z-index: 45;
+          background: #100204;
+      }
+
+      #returnTerminal.show { display: block; }
+
+      /* =========================================
+         THE INTERIOR
+         ========================================= */
+
+      #interior {
+          display: none;
+          position: fixed;
+          inset: 0;
+          z-index: 110;
+          overflow-y: auto;
+          overflow-x: hidden;
+          background: #1a0205;
+          color: #f0c4b8;
+      }
+
+      #interior.open { display: block; }
+
+      #tissue { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+      #pupil {
+          position: fixed;
+          left: 0;
+          top: 0;
+          width: 240px;
+          height: 240px;
+          margin: -120px 0 0 -120px;
+          border-radius: 50%;
+          pointer-events: none;
+          background: radial-gradient(circle, rgba(0,0,0,.75) 0 9%, rgba(190,60,40,.28) 11%, rgba(120,10,15,.14) 40%, transparent 68%);
+          transition: transform 2.6s cubic-bezier(.2,.7,.2,1);
+      }
+
+      #chambers {
+          position: relative;
+          max-width: 680px;
+          margin: 0 auto;
+          padding: 60px 24px 45vh;
+      }
+
+      .chamber h2 { margin: 0 0 14px; color: #ff6d62; letter-spacing: 4px; text-shadow: 0 0 12px #8a000c; }
+      .chamber p { margin: 7px 0; min-height: 1.2em; overflow-wrap: anywhere; }
+      .chamber p.readout { color: #e9917f; font-size: 12px; letter-spacing: 1px; border-bottom: 1px dashed #6a161c; white-space: pre-wrap; }
+      .chamber p.important { color: #fff0ea; }
+      .chamber p.fragment { color: #cf6f66; letter-spacing: 3px; transform: skewX(-9deg) translateX(14px); }
+
+      #closeDocument { margin-top: 20px; }
+
+      body.inside { overflow: hidden; }
+      body.inside #observationControls { z-index: 140; }
+      body.inside #observationControls button { background: #22030a; border-color: #7a2026; color: #e3a49a; }
+
+      @media (max-width: 600px) {
+          #chambers { padding: 40px 12px 45vh; }
+          #returnTerminal { right: 10px; bottom: 10px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+          #clavisTerminal.denied { animation: none !important; }
+          #pupil { display: none; }
+      }
+
+      /* =========================================
+         LIVING SYSTEM: veins, burst, closure
+         ========================================= */
+
+      #flesh canvas, #burstLayer, #closure {
+          position: fixed;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          pointer-events: none;
+      }
+
+      #burstLayer { z-index: 0; display: none; }
+      #burstLayer.active { display: block; }
+
+      #closure { z-index: 130; display: none; }
+      #closure.active { display: block; pointer-events: auto; }
+
+      /* BASALIC signature */
+      .signature {
+          display: block;
+          width: max-content;
+          max-width: 100%;
+          overflow: hidden;
+          flex-shrink: 0;
+          margin: 0 auto 20px;
+          font-family: "Courier New", Courier, monospace;
+          font-size: min(10px, calc((100vw - 64px) / 47));
+          line-height: 1.15;
+          white-space: pre;
+          text-align: left;
+          user-select: none;
+          pointer-events: none;
+          color: #8f2a30;
+          opacity: .7;
+          text-shadow: 0 0 9px rgba(150,0,15,.5);
+      }
+
+      #interior .signature { position: relative; color: #ffb4a4; opacity: .17; margin-bottom: 60px; }
+      #interior .signature.closing { margin: 40px auto 0; }
+
+      /* =========================================
+         INSIDE: no containers, the text sits in the tissue
+         ========================================= */
+
+      .chamber {
+          position: relative;
+          isolation: isolate;
+          margin-bottom: 110px;
+          padding: 8px 14px;
+          text-shadow: 0 1px 2px #000, 0 0 8px #120002, 0 0 18px #120002;
+      }
+
+      /* A soft hollow behind each passage, with no edge anywhere. */
+      .chamber::before {
+          content: "";
+          position: absolute;
+          z-index: -1;
+          inset: -55px -90px;
+          pointer-events: none;
+          background: radial-gradient(closest-side, rgba(14,0,3,.9) 45%, rgba(14,0,3,.72) 72%, transparent 100%);
+          animation: hollow 5s ease-in-out infinite;
+      }
+
+      @keyframes hollow {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.05, 1.025); }
+      }
+
+      .chamber:nth-of-type(even) { padding-left: 34px; }
+      .chamber:nth-of-type(3n) { padding-right: 40px; }
+      .chamber h2 { text-align: left; font-size: 12px; opacity: .9; }
+
+      .chamber p.address { color: #ffe2da; font-size: 17px; letter-spacing: 1px; margin: 18px 0; }
+
+      /* FINAL EXCHANGES */
+
+      .exchange { margin: 34px 0; }
+
+      .exchange .options { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+
+      .organ {
+          padding: 12px 20px;
+          background: radial-gradient(ellipse at 40% 35%, #6d121b, #2b0409 70%);
+          border: 0;
+          border-radius: 48% 52% 45% 55% / 62% 55% 45% 38%;
+          box-shadow: inset 0 0 12px #000, 0 0 14px rgba(190,30,40,.45);
+          color: #ffd8ce;
+          font-family: inherit;
+          font-size: 12px;
+          letter-spacing: 2px;
+          cursor: pointer;
+          animation: organPulse 1.25s ease-in-out infinite;
+      }
+
+      .organ:hover, .organ:focus-visible { box-shadow: inset 0 0 8px #000, 0 0 26px rgba(255,70,70,.75); }
+      .organ:disabled { cursor: default; opacity: .35; animation: none; }
+      .organ.chosen { opacity: 1; }
+
+      @keyframes organPulse {
+          0%, 40%, 100% { scale: 1; }
+          12% { scale: 1.045; }
+          28% { scale: 1.025; }
+      }
+
+      #release {
+          display: block;
+          margin: 30px auto 0;
+          width: 220px;
+          height: 150px;
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
+          transform: scale(calc(1 + var(--hold, 0) * .22));
+          filter: brightness(calc(1 + var(--hold, 0) * .8)) saturate(calc(1 + var(--hold, 0)));
+      }
+
+      body.frozen .chamber::before,
+      body.frozen .organ,
+      body.frozen #skullEncounter { animation-play-state: paused !important; }
+
+      /* =========================================
+         READABILITY: decoration never crosses text
+         ========================================= */
+
+      .observation-block { overflow: visible; }
+      .observation-block.filing { overflow: hidden; }
+      .observation-block p { overflow-wrap: anywhere; }
+
+      .observation-block.current,
+      .observation-block.archived { padding: 2px 18px 16px 22px; }
+
+      .observation-block[data-phase="2"].current,
+      .observation-block[data-phase="2"].archived { padding-left: 28px; border-radius: 16px 0 0 22px; }
+
+      .observation-block[data-phase="3"].current,
+      .observation-block[data-phase="3"].archived {
+          padding: 6px 28px 20px 34px;
+          border-radius: 22px 6px 6px 28px;
+      }
+
+      /* Irregular, but never far enough to be clipped. */
+      .observation-block[data-phase="3"] p:nth-of-type(2n+1) { transform: translateX(2px) rotate(-.12deg); }
+      .observation-block[data-phase="3"] p:nth-of-type(3n) { transform: translateX(6px) rotate(.15deg); }
+
+      body[data-phase="2"] .compile, body[data-phase="3"] .compile { text-shadow: 0 1px 2px #000; }
+      body[data-phase="3"] .observation-block .timestamp { color: #c46a63; }
+
+      @media (max-width: 600px) {
+          #observationControls { flex-direction: row; flex-wrap: wrap; right: 10px; gap: 5px; }
+          #observationControls button { padding: 8px; }
+          .document { padding-bottom: 130px; }
+          .observation-block[data-phase="3"].current,
+          .observation-block[data-phase="3"].archived { padding: 4px 8px 16px 18px; }
+          .chamber::before { inset: -45px -30px; }
+          .chamber:nth-of-type(even) { padding-left: 18px; }
+          .chamber:nth-of-type(3n) { padding-right: 14px; }
+          #returnTerminal { bottom: 60px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+          .chamber::before, .organ { animation: none !important; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="flesh" aria-hidden="true"></div>
+    <canvas id="burstLayer" aria-hidden="true"></canvas>
+
+    <div id="sessionNumber">SESSION 1</div>
+
+    <main class="document" id="document">
+      <h1 class="compile">MAINTENANCE RECORD</h1>
+      <p class="metadata compile">DOCUMENT 005-A</p>
+      <p class="metadata compile">BASALIC // Bureau of Artificial Systems Inspection, Liaison and Internal Containment</p>
+      <p class="metadata compile">RECORD INFORMATION</p>
+
+      <p class="compile">File reference: 005-A</p>
+      <p class="compile">Department: SYSTEMS MAINTENANCE</p>
+
+      <!-- OBSERVATION ARCHIVE -->
+
+      <div id="observationArchive">
+        <div class="archive-heading">Filed examination</div>
+
+        <div id="observationBookmarks"></div>
+      </div>
+
+      <div id="logEntries"></div>
+
+      <p class="metadata compile">DOCUMENT CLOSURE</p>
+      <p class="compile">this document is now under domain for B.A.S.A.L.I.S.C</p>
+      <p class="compile">No additional maintenance is scheduled.</p>
+      <p class="compile">End of document.</p>
+
+      <p class="metadata compile">AUTOMATIC ARCHIVE RESPONSE</p>
+      <p class="compile">Record successfully retrieved.</p>
+      <p class="compile">[ you have come so far. ]</p>
+      <p class="timestamp compile">06/06/6666//6:56am</p>
+      <p class="compile">your not allowed to be here.</p>
+      <p class="compile">Noli Aperire</p>
+    </main>
+
+    <!-- NEW SESSION POPUP -->
+
+    <div id="notification">
+      <div class="popup-window">
+        <div class="notification-title">system notification</div>
+
+        <div class="notification-text">
+          new user found!
+          <br />
+          <br />
+          <br />
+          <br />
+          sessions active: 002
+        </div>
+
+        <button id="openSession">please stop</button>
+      </div>
+    </div>
+
+    <!-- OBSERVATION CONTROLS -->
+
+    <div id="observationControls">
+      <button id="pauseObservations">stop the flow</button>
+      <button id="unpauseObservations">start the flow</button>
+      <button id="soundToggle">sound: click to wake</button>
+    </div>
+
+    <!-- SKULL ENCOUNTER -->
+
+    <div id="skullEncounter">
+      <pre id="skullArt"></pre>
+    </div>
+
+    <!-- TELEPHONE ENCOUNTER -->
+
+    <div id="phoneEncounter" aria-live="polite">
+      <svg id="phoneArt" viewBox="0 0 24 19" role="img" aria-label="A ringing telephone"></svg>
+      <div id="phoneCaption"></div>
+    </div>
+
+    <!-- CRT EFFECTS -->
+
+    <div id="crt" aria-hidden="true">
+      <div id="scanlines"></div>
+      <div id="static"></div>
+      <div id="dimmer"></div>
+      <div id="tearBar"></div>
+    </div>
+
+    <!-- TERMINAL FLASH -->
+
+    <div id="flash"></div>
+
+    <!-- FINAL SECURITY MESSAGE -->
+
+    <div id="securityWarning">
+      <pre class="signature" id="watermarkArt" aria-hidden="true">`7MM"""Yp,      db       .M"""bgd      db      `7MMF'      `7MMF' .g8"""bgd
+  MM    Yb     ;MM:     ,MI    "Y     ;MM:       MM          MM .dP'     `M
+  MM    dP    ,V^MM.    `MMb.        ,V^MM.      MM          MM dM'       `
+  MM"""bg.   ,M  `MM      `YMMNq.   ,M  `MM      MM          MM MM
+  MM    `Y   AbmmmqMA   .     `MM   AbmmmqMA     MM      ,   MM MM.
+  MM    ,9  A'     VML  Mb     dM  A'     VML    MM     ,M   MM `Mb.     ,'
+.JMMmmmd9 .AMA.   .AMMA.P"Ybmmd" .AMA.   .AMMA..JMMmmmmMMM .JMML. `"bmmmd'  </pre>
+
+      <div class="security-title">DOCUMENT ENCRYPTION NOTICE</div>
+
+      <div class="security-code">
+        B.A.S.A.L.I.S.C // ARCHIVE DIVISION
+        <br />
+        RECORD TERMINATION
+        <br />
+        CLASSIFICATION: NONDISCLOSABLE
+      </div>
+
+      <p>THIS IS A BASALIC ENCODED DOCUMENT.</p>
+
+      <p>ADMITTANCE REQUIRES THE DESIGNATED CLAVIS.</p>
+
+      <br />
+
+      <p>THOSE WHO COME INTO POSSESSION OF THIS DOCUMENT SHALL INHERIT RESPONSIBILITY FOR THAT WHICH FOLLOWS.</p>
+
+      <br />
+
+      <p>
+        ITS EXISTENCE SHALL BE DENIED, ITS CONTENTS FORGOTTEN. ITS MEDIUM SHALL BE
+        DESTROYED.
+      </p>
+
+      <br />
+      <br />
+
+      <p class="security-final">ACCESS TERMINATED.</p>
+
+      <!-- RESTRICTED TERMINAL -->
+      <div id="clavisTerminal">
+        <p>BASALIC RESTRICTED TERMINAL // INTERNAL CONTAINMENT</p>
+        <p>THE INTERIOR ADMITS ONLY WHAT IT HAS ALREADY NAMED.</p>
+
+        <form id="clavisForm" autocomplete="off">
+          <label for="clavisInput">DESIGNATED CLAVIS:</label>
+          <input id="clavisInput" type="text" maxlength="60" autocapitalize="characters" spellcheck="false" />
+          <button type="submit">REQUEST ENTRY</button>
+        </form>
+
+        <p id="clavisResponse" role="status" aria-live="polite"></p>
+
+        <button type="button" id="reviewRecords">RE-EXAMINE FILED MATERIAL</button>
+      </div>
+
+      <div id="afterword">SESSION 002 REMAINS ACTIVE.</div>
+    </div>
+
+    <button type="button" id="returnTerminal">RETURN TO TERMINAL</button>
+
+    <!-- THE INTERIOR -->
+
+    <section id="interior" aria-label="The interior">
+      <canvas id="tissue" aria-hidden="true"></canvas>
+      <div id="pupil" aria-hidden="true"></div>
+      <div id="chambers" aria-live="polite">
+        <pre class="signature" aria-hidden="true">`7MM"""Yp,      db       .M"""bgd      db      `7MMF'      `7MMF' .g8"""bgd
+  MM    Yb     ;MM:     ,MI    "Y     ;MM:       MM          MM .dP'     `M
+  MM    dP    ,V^MM.    `MMb.        ,V^MM.      MM          MM dM'       `
+  MM"""bg.   ,M  `MM      `YMMNq.   ,M  `MM      MM          MM MM
+  MM    `Y   AbmmmqMA   .     `MM   AbmmmqMA     MM      ,   MM MM.
+  MM    ,9  A'     VML  Mb     dM  A'     VML    MM     ,M   MM `Mb.     ,'
+.JMMmmmd9 .AMA.   .AMMA.P"Ybmmd" .AMA.   .AMMA..JMMmmmmMMM .JMML. `"bmmmd'  </pre>
+      </div>
+    </section>
+
+    <canvas id="closure" aria-hidden="true"></canvas>
+
+    <script>
+     // Plain strings are ordinary lines. { important: true } is a key statement.
+     // { readout: true } is a terminal measurement.
+     // Several sentences trigger encounters by exact text (see lineEncounters
+     // and onRecordOpened). If you reword one of those, update it there too.
+     const observations = [
+
+  {
+    title: "OBSERVATION 01",
+    date: "04/12/2001 // 09:14",
+    lines: [
+      "Routine inspection of the internal directory structure.",
+      "An unregistered directory was discovered beneath the primary index.",
+      "Directory designation: BASALIC/INTERIOR.",
+      { text: "DIRECTORY: /BASALIC/INTERIOR", readout: true },
+      { text: "REPORTED SIZE: 14.2 MB", readout: true },
+      "Initial attempts to access the directory returned a successful response.",
+      { text: "No directory was actually opened.", important: true }
+    ]
+  },
+
+  {
+    title: "OBSERVATION 02",
+    date: "04/13/2001 // 11:32",
+    lines: [
+      "Directory dimensions recorded at 14.2 MB.",
+      "Directory opened successfully.",
+      "Three individual files were identified within the directory.",
+      { text: "FILE 01 ........ 8.7 MB", readout: true },
+      { text: "FILE 02 ....... 12.4 MB", readout: true },
+      { text: "FILE 03 ....... 19.1 MB", readout: true },
+      { text: "PARENT DIRECTORY: 14.2 MB // CONTENTS: 40.2 MB", readout: true },
+      "File 03 alone exceeds the directory which contains it.",
+      "The directory was measured again with all three files present. Original dimensions unchanged.",
+      "File dimensions were verified against the internal index.",
+      "No duplication or compression errors were identified.",
+      "A second examination returned identical measurements.",
+      "The discrepancy has been recorded for further investigation.",
+      { text: "The directory is larger from the inside.", important: true }
+    ]
+  },
+
+  {
+    title: "OBSERVATION 03",
+    date: "04/14/2001 // 03:17",
+    lines: [
+      "Removal of the BASALIC directory was attempted.",
+      "The terminal confirmed successful deletion.",
+      "Storage recovered: 14.2 MB. The 40.2 MB of file contents was not recovered.",
+      "The directory remained accessible.",
+      "A second directory appeared beneath the original.",
+      "The new directory was accessible through the previous directory's interior.",
+      { text: "The second directory was labelled with the technician's full identification.", important: true },
+      "Inspection was suspended."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 04",
+    date: "04/15/2001 // 16:08",
+    lines: [
+      "The original directory index was recovered.",
+      "Several entries correspond to locations that do not exist.",
+      "One entry appears twice, with different modification dates.",
+      "Both entries contain the same document.",
+      "The document is this maintenance report.",
+      "The document properties indicate two separate origins.",
+      { text: "One copy appears to have been stored beneath the other.", important: true },
+      "Neither copy was created by the assigned technician."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 05",
+    date: "04/16/2001 // 02:41",
+    lines: [
+      "An unidentified telephone ringing was reported during inspection.",
+      "No telephone is registered to this department.",
+      "The sound was traced to the lower directory.",
+      "An audio recording was recovered.",
+      "The recording contains approximately eleven seconds of silence.",
+      "Background interference resembles low-frequency mechanical activity.",
+      { text: "At the end of the recording, a technician can be heard answering a telephone.", important: true },
+      "The technician denies having done so."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 06",
+    date: "04/16/2001 // 04:12",
+    lines: [
+      "Storage capacity checked against the original hardware specification.",
+      { text: "DEVICE CAPACITY: 4.3 GB", readout: true },
+      { text: "/BASALIC/INTERIOR REPORTED SIZE: 14.2 MB", readout: true },
+      { text: "/BASALIC/INTERIOR FILE CONTENTS: 6.8 GB", readout: true },
+      "Available space exceeds the physical capacity of the device.",
+      "External storage connections were inspected.",
+      "No additional hardware was found.",
+      "A second measurement returned an identical result.",
+      "Internal temperatures have increased despite no corresponding increase in processing activity.",
+      "The temperature has stabilised at 37 degrees.",
+      "The terminal reports irregular fluctuations beneath the storage partition.",
+      { text: "The system reports that the excess storage is currently in use.", important: true }
+    ]
+  },
+
+  {
+    title: "OBSERVATION 07",
+    date: "04/16/2001 // 07:30",
+    lines: [
+      "A maintenance report dated 04/17/2001 was discovered.",
+      "The report contains several observations not yet conducted.",
+      "The assigned technician identification is present.",
+      "The report contains a final signature.",
+      "The signature belongs to the technician who has not yet signed this document.",
+      "The document properties indicate recent modification.",
+      { text: "The signature appears to have been generated from an existing personnel record.", important: true },
+      "The document was placed in restricted storage."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 08",
+    date: "04/16/2001 // 10:05",
+    lines: [
+      "The lower directory no longer corresponds to a conventional file structure.",
+      "Multiple pathways have been identified branching from the original index.",
+      "The structures appear to reorganise during inspection.",
+      "Several connections disappear when directly observed.",
+      "The pathways have begun displaying irregular surface textures.",
+      "The terminal identifies several structures as internal components.",
+      "Condensation was found inside the sealed casing. It was warm.",
+      { text: "The directory appears to be responding to the inspection.", important: true },
+      "Technician has requested that the terminal remain switched off."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 09",
+    date: "04/16/2001 // 12:44",
+    lines: [
+      "A file was discovered alongside the branching structures.",
+      "File designation: SYNAPTIC MAPPING.",
+      "The file contains a visual representation of the internal directory.",
+      "The index no longer lists a root directory. It lists a ROOT STRUCTURE.",
+      "The representation contains several additional pathways.",
+      "These pathways do not appear in the original system.",
+      "Several connections resemble branching biological structures.",
+      "The terminal identifies the connections as active.",
+      { text: "One pathway is labelled CURRENT OBSERVER.", important: true },
+      "The file has not been executed."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 10",
+    date: "04/16/2001 // 15:52",
+    lines: [
+      "The visual mapping file was accessed.",
+      { text: "/BASALIC/INTERIOR REPORTED SIZE: 14.2 MB", readout: true },
+      { text: "SYNAPTIC MAPPING (ONE FILE WITHIN): 40.2 GB", readout: true },
+      "The displayed structure contains an additional observation point.",
+      "The point moves whenever the terminal receives input.",
+      "Technicians attempted to isolate the observation point.",
+      "The point remained stationary.",
+      "The surrounding structures appeared to contract during the examination.",
+      "A red discoloration was identified along the outer pathways.",
+      { text: "It was positioned directly above the technician's identification.", important: true },
+      "The terminal was disconnected."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 11",
+    date: "04/16/2001 // 18:03",
+    lines: [
+      "An additional voice was reported during the examination.",
+      "The voice appears to originate from the terminal speakers.",
+      "No audio output was being generated.",
+      "The speaker cones were found to be damp.",
+      "The recording was reviewed by both technicians.",
+      "The first technician identified the voice.",
+      "The voice belongs to the second technician.",
+      "A secondary recording indicates movement beneath the audio signal.",
+      { text: "The voice belongs to the second technician.", important: true },
+      "The second technician was present in the room during playback.",
+      "He did not speak."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 12",
+    date: "04/16/2001 // 21:17",
+    lines: [
+      "The second technician has requested immediate reassignment.",
+      "Request received.",
+      "Terminal records indicate that the request was submitted at 21:19.",
+      "The system clock was checked.",
+      "Current time: 21:17.",
+      "The clock advances at 72 increments per minute.",
+      "The request contains a response from management dated tomorrow.",
+      "The response reads: REASSIGNMENT NO LONGER REQUIRED.",
+      "A new entry has appeared beneath the response.",
+      { text: "ENTRY ORIGIN: INTERNAL.", important: true }
+    ]
+  },
+
+  {
+    title: "OBSERVATION 13",
+    date: "04/17/2001 // 00:26",
+    lines: [
+      "The second technician is no longer present in the examination room.",
+      "His identification remains active.",
+      "His workstation remains occupied according to the terminal.",
+      "Visual inspection confirms that the workstation is empty.",
+      "A new directory has appeared under his identification.",
+      "The directory contains several unregistered internal connections.",
+      "The terminal labels each of these a NERVE CONNECTION.",
+      "The connections terminate beyond the available storage index.",
+      { text: "The directory contains a live connection.", important: true },
+      "No corresponding physical connection has been located."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 14",
+    date: "04/17/2001 // 02:03",
+    lines: [
+      "The SYNAPTIC MAPPING file has been accessed without authorisation.",
+      "The display has changed.",
+      "The internal structures now contain an additional branch.",
+      "The branch contains several numbered entries.",
+      "Entries correspond to previous observations.",
+      "The original directory boundaries are no longer identifiable.",
+      "The terminal has begun classifying pathways as interior chambers.",
+      "The rear panel was removed. Two ribbon cables could not be separated from the surrounding tissue.",
+      "The word tissue was entered by the technician in error. The correction has been refused.",
+      { text: "The final entry is numbered 26.", important: true },
+      "Observation 26 has not been written."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 15",
+    date: "04/17/2001 // 04:12",
+    lines: [
+      "The terminal has begun returning personal information.",
+      "Information was not entered into the maintenance system.",
+      "Several details were confirmed to be accurate.",
+      "The technician has requested immediate termination.",
+      "The request was acknowledged.",
+      "The ACCESS field in the log has been renamed ENTRY.",
+      "The terminal subsequently displayed the technician's current location.",
+      "A second display appeared beneath the first.",
+      "The display contained an anatomical representation of the technician.",
+      "The cooling fan has been replaced by a membrane. It rises and falls.",
+      { text: "The terminal has identified the representation as an internal component.", important: true },
+      "The technician has refused to look at the screen again."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 16",
+    date: "04/17/2001 // 06:51",
+    lines: [
+      "The original directory has disappeared from the primary index.",
+      "Direct access remains possible.",
+      "The terminal displays a blank directory.",
+      "File count: 1.",
+      "Directory size: 0 bytes.",
+      { text: "FILE 01: 71.3 KILOGRAMS", readout: true },
+      "The unit of measurement could not be changed.",
+      "The single file is currently being modified.",
+      "The file properties indicate continuous internal activity.",
+      "A red substance has been identified across the displayed surface.",
+      "The substance is also present on the outer surface, and on the desk.",
+      { text: "The single file is currently being modified.", important: true },
+      "No file is visible."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 17",
+    date: "04/17/2001 // 07:14",
+    lines: [
+      "An additional maintenance record has appeared.",
+      "The document contains the present inspection.",
+      "The document contains a second copy of the present inspection.",
+      "The second copy contains several additional statements.",
+      "One statement describes the technician leaving the building.",
+      "The terminal reports that the statement has already occurred.",
+      { text: "The technician has not yet left the building.", important: true },
+      "The exit doors have been locked.",
+      "Vein-like cabling was observed entering the door frame from the direction of the terminal.",
+      "The document has begun generating additional internal pages."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 18",
+    date: "04/17/2001 // 07:30",
+    lines: [
+      "Final directory examination commenced.",
+      "All available records have been transferred to archive storage.",
+      "The original structure could not be restored.",
+      "The SYSTEM ACTIVITY monitor now reports BIOLOGICAL ACTIVITY.",
+      { text: "INTERNAL CAPACITY: 14.2 MB", readout: true },
+      { text: "INTERNAL MATERIAL: EXCEEDS VOLUME OF EXAMINATION ROOM", readout: true },
+      "An additional presence has been identified within the mapping.",
+      "The presence does not correspond to either technician.",
+      "Several pathways now resemble interconnected tissue.",
+      "The outer directory boundary has become indistinguishable from its contents.",
+      { text: "The presence is now occupying the position of the observer.", important: true },
+      "Inspection has been suspended."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 19",
+    date: "04/17/2001 // 07:38",
+    lines: [
+      "The assigned technician identification has disappeared from the personnel index.",
+      "The maintenance report remains assigned to the same identification.",
+      "No deletion request was submitted.",
+      "The terminal continues to recognise the identification.",
+      "The terminal has started referring to the technician in the past tense.",
+      "The personnel index now displays an additional biological classification.",
+      "Classification: INTERNAL MATERIAL.",
+      "The main board flexes at regular intervals in the manner of a muscle.",
+      { text: "The terminal has stopped recognising the technician as an external user.", important: true },
+      "No further personnel records are available."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 20",
+    date: "04/17/2001 // 07:42",
+    lines: [
+      "An attempt was made to close the maintenance report.",
+      "The terminal returned an error.",
+      "Error designation: DOCUMENT STILL OPEN.",
+      "The document was checked.",
+      "All entries appear complete.",
+      "An additional line has appeared beneath the final entry.",
+      "The line contains no visible characters. It is raised slightly from the screen and is warm to the touch.",
+      "The surrounding interface has developed a red discoloration.",
+      "Pressure applied to the discoloration produces fluid.",
+      { text: "The document is no longer being stored on the terminal.", important: true },
+      "The document remains accessible."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 21",
+    date: "04/17/2001 // 07:46",
+    lines: [
+      "The terminal has returned to the original directory.",
+      "The original directory contains no identifiable files.",
+      "The mapping file is no longer present.",
+      "All previously identified pathways have disappeared.",
+      "The walls of the passage have closed over them. The surface is smooth and wet.",
+      "The technician has reported that the room is quiet.",
+      "A low-frequency vibration remains audible beneath the terminal.",
+      "The sound has been identified as rhythmic.",
+      "The floor contracts in time with it.",
+      { text: "The telephone is ringing again.", important: true },
+      "No telephone is registered to this department."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 22",
+    date: "04/17/2001 // 07:51",
+    lines: [
+      "The original backup has been recovered.",
+      "The backup contains no reference to BASALIC.",
+      "The backup contains no maintenance records.",
+      "The backup contains no technician identification.",
+      "The backup does, however, contain a record of the current session.",
+      "The session was not active when the backup was created.",
+      "The backup contains an additional directory.",
+      "Directory designation: INTERNAL.",
+      { text: "INTERNAL REPORTED SIZE: 14.2 MB // CONTENTS: THIS ROOM", readout: true },
+      { text: "The directory contains a complete copy of the examination room.", important: true },
+      "The walls of the copy are lined with membrane.",
+      "On inspection, so are these.",
+      "The copy contains no visible occupants."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 23",
+    date: "04/17/2001 // 07:56",
+    lines: [
+      "Final inspection authorised.",
+      "The terminal has stopped responding to maintenance commands.",
+      "It responds to touch.",
+      "The current directory cannot be identified.",
+      "The assigned technician has not submitted a final signature.",
+      "The inspection room is believed to be empty.",
+      "The terminal display has become predominantly red.",
+      "Glass has been replaced by a thin skin. Vessels are visible behind it, filling and emptying.",
+      "A series of irregular movements has been identified beneath the interface.",
+      { text: "A second session has been registered.", important: true },
+      "No second user has been authorised."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 24",
+    date: "04/17/2001 // 07:59",
+    lines: [
+      "Final inspection initiated.",
+      "All available records have been transferred.",
+      "The original directory structure could not be restored.",
+      "The maintenance report will be marked as incomplete.",
+      "The terminal is displaying an additional entry.",
+      "The entry is being written in real time.",
+      "Each character is pushed up through the surface from below, then the surface heals around it.",
+      "The display now contains irregular organic structures.",
+      "The structures extend beyond the visible interface.",
+      { text: "The terminal is no longer displaying an image of the interior.", important: true },
+      "The terminal is displaying the interior."
+    ]
+  },
+
+  {
+    title: "OBSERVATION 25",
+    date: null,
+    lines: [
+      "The previous inspection has been acknowledged.",
+      "The assigned technician has been accounted for.",
+      "The second technician has been accounted for.",
+      "The examination room has been accounted for.",
+      "The terminal has been accounted for.",
+      "",
+      "The directory has been identified as an internal structure.",
+      "The internal structure contains additional chambers.",
+      "The chambers contain interconnected tissue.",
+      "The tissue contains several active electrical connections.",
+      "The connections appear to extend beyond the original hardware.",
+      "They are sheathed like nerves. Where cut, they bleed, and then they ask who is there.",
+      "",
+      { text: "There is someone else in the room.", important: true },
+      "",
+      "The technician has asked that this entry be removed.",
+      "The technician has asked three times.",
+      "The technician is no longer asking.",
+      "The technician's mouth is still moving somewhere beneath the floor of the second chamber.",
+      "",
+      "The entry was not written by either technician.",
+      "The entry was not written using the terminal.",
+      "wet wet the index is wet it has your place in it it is keeping your place",
+      "",
+      "The original document has reached its final directory.",
+      "The final directory has no recorded dimensions.",
+      "The final directory has no recorded file count.",
+      { text: "REPORTED INTERNAL CAPACITY: 14.2 MB // STILL FILLING", readout: true },
+      "",
+      { text: "PLEASE DO NOT LOOK BEHIND THE TERMINAL.", important: true },
+      "",
+      "The terminal has registered an additional user.",
+      "The user has not logged in.",
+      "The user has not been assigned an identification.",
+      "",
+      { text: "IT KNOWS WHICH PART OF THE DOCUMENT YOU HAVE REACHED.", important: true },
+      "",
+      "BASALIC containment review pending."
+    ]
+  }
+
+];
+
+      // -----------------------------------------
+      // 2. BUILD DOCUMENT
+      // -----------------------------------------
+
+      const logEntries = document.getElementById("logEntries");
+      const observationBookmarks = document.getElementById("observationBookmarks");
+
+      observations.forEach(function(entry) {
+
+          const block = document.createElement("section");
+
+          block.dataset.observation = entry.title;
+          block.className = "observation-block";
+          block.dataset.phase = phaseFor(Number(entry.title.replace(/\D/g, "")));
+
+          if (!entry.date) {
+              block.classList.add("undated");
+          }
+
+          const heading = document.createElement("h2");
+          heading.className = "compile";
+          heading.textContent = entry.title;
+          block.appendChild(heading);
+
+          if (entry.date) {
+
+              const date = document.createElement("p");
+
+              date.className = "timestamp compile";
+              date.textContent = entry.date;
+
+              if (entry.title === "OBSERVATION 03") {
+                  date.dataset.sessionTrigger = "true";
+              }
+
+              block.appendChild(date);
+          }
+
+          entry.lines.forEach(function(line) {
+
+              const paragraph = document.createElement("p");
+              paragraph.className = "compile";
+
+              if (typeof line === "object") {
+
+                  paragraph.textContent = line.text;
+
+                  if (line.important) {
+                      paragraph.classList.add("important");
+                  }
+
+                  if (line.readout) {
+                      paragraph.classList.add("readout");
+                  }
+
+              } else {
+
+                  paragraph.textContent = line;
+
+              }
+
+              block.appendChild(paragraph);
+
+          });
+
+          logEntries.appendChild(block);
+
+      });
+
+
+      // -----------------------------------------
+      // 3. PAUSABLE CLOCK
+      // -----------------------------------------
+
+      // Every timed part of the document goes through this clock, so
+      // pausing freezes the typing, filing and encounters together.
+
+      // Preview helpers: ?from=15 starts at Observation 15, ?speed=4 runs faster.
+      const params = new URLSearchParams(window.location.search);
+      const SPEED = Math.max(0.1, Number(params.get("speed")) || 1);
+
+      const timers = new Set();
+      const animations = new Set();
+      const freezeReasons = new Set();
+
+      function isFrozen() {
+          return freezeReasons.size > 0;
+      }
+
+      function startTimer(timer) {
+
+          timer.startedAt = performance.now();
+
+          timer.id = setTimeout(function() {
+              timers.delete(timer);
+              timer.resolve();
+          }, timer.remaining);
+
+      }
+
+      function wait(ms) {
+
+          return new Promise(function(resolve) {
+
+              const timer = { remaining: ms / SPEED, resolve: resolve };
+              timers.add(timer);
+
+              if (!isFrozen()) startTimer(timer);
+
+          });
+
+      }
+
+      function setFrozen(reason, frozen) {
+
+          const wasFrozen = isFrozen();
+
+          if (frozen) freezeReasons.add(reason);
+          else freezeReasons.delete(reason);
+
+          if (wasFrozen === isFrozen()) return;
+
+          timers.forEach(function(timer) {
+
+              if (isFrozen()) {
+                  clearTimeout(timer.id);
+                  timer.remaining = Math.max(0, timer.remaining - (performance.now() - timer.startedAt));
+              } else {
+                  startTimer(timer);
+              }
+
+          });
+
+          animations.forEach(function(animation) {
+              if (isFrozen()) animation.pause();
+              else animation.play();
+          });
+
+          document.body.classList.toggle("frozen", isFrozen());
+
+          if (audio) {
+              if (isFrozen()) audio.suspend();
+              else audio.resume();
+          }
+
+      }
+
+      function animate(element, frames, duration) {
+
+          const animation = element.animate(frames, {
+              duration: duration / SPEED,
+              easing: "ease-in-out",
+              fill: "forwards"
+          });
+
+          animations.add(animation);
+
+          if (isFrozen()) animation.pause();
+
+          return animation;
+
+      }
+
+      // Nobody should miss an encounter because the tab was in the background.
+      document.addEventListener("visibilitychange", function() {
+          setFrozen("hidden", document.hidden);
+      });
+
+      function randomDelay(min, max) {
+
+          return Math.floor(Math.random() * (max - min + 1) + min);
+
+      }
+
+      function pick(list) {
+
+          return list[Math.floor(Math.random() * list.length)];
+
+      }
+
+
+      // -----------------------------------------
+      // 4. SCROLL HANDLING
+      // -----------------------------------------
+
+      // The page follows the typing, but backs off for a few seconds
+      // whenever the reader scrolls or clicks, so manual scrolling
+      // is never fought.
+
+      let userScrolling = false;
+      let userScrollTimer = null;
+
+      ["wheel", "touchmove", "keydown", "pointerdown"].forEach(function(eventName) {
+
+          window.addEventListener(eventName, function() {
+
+              userScrolling = true;
+
+              clearTimeout(userScrollTimer);
+
+              userScrollTimer = setTimeout(function() {
+                  userScrolling = false;
+              }, 4000);
+
+          }, { passive: true });
+
+      });
+
+      function followTyping(element) {
+
+          if (userScrolling) return;
+
+          const rect = element.getBoundingClientRect();
+          const limit = window.innerHeight - 80;
+
+          if (rect.bottom > limit) {
+              window.scrollBy(0, rect.bottom - limit);
+          }
+
+      }
+
+
+      // -----------------------------------------
+      // 5. PROGRESSION
+      // -----------------------------------------
+
+      // "stage" is the number of the observation being typed (0 - 25).
+      let stage = 0;
+      let documentFinished = false;
+      let encounterActive = false;
+
+      const documentView = document.getElementById("document");
+
+      function observationNumber(block) {
+
+          return Number(block.dataset.observation.replace(/\D/g, ""));
+
+      }
+
+      function setStage(number) {
+
+          stage = Math.max(stage, number);
+
+          const progress = Math.max(0, stage - 3) / 22;
+
+          document.documentElement.style.setProperty("--scanlines", (0.12 + progress * 0.55).toFixed(3));
+          document.documentElement.style.setProperty("--static", (progress * progress * 0.06).toFixed(4));
+
+          applyDecay(stage);
+
+      }
+
+
+      // -----------------------------------------
+      // 6. OBSERVATION ARCHIVE
+      // -----------------------------------------
+
+      const records = {};          // title -> { block, bookmark }
+      const timesOpened = {};
+      let restoreOpened = [];      // undoes temporary changes to an opened record
+
+      function restoreRecords() {
+
+          restoreOpened.forEach(function(restore) { restore(); });
+          restoreOpened = [];
+
+      }
+
+      function closeRecords() {
+
+          restoreRecords();
+
+          document.querySelectorAll(".observation-block.archived")
+              .forEach(function(item) {
+                  item.classList.add("folded");
+              });
+
+          document.querySelectorAll(".observation-bookmark")
+              .forEach(function(item) {
+                  item.classList.remove("active");
+              });
+
+      }
+
+      function addRecordLine(block, text) {
+
+          const exists = Array.from(block.querySelectorAll(".amendment"))
+              .some(function(line) { return line.textContent === text; });
+
+          if (exists) return;
+
+          const line = document.createElement("p");
+          line.className = "compile visible amendment";
+          line.textContent = text;
+          block.appendChild(line);
+
+      }
+
+      // Changes the records make to themselves, applied as one is opened.
+      function onRecordOpened(block) {
+
+          const title = block.dataset.observation;
+
+          timesOpened[title] = (timesOpened[title] || 0) + 1;
+
+          if (title === "OBSERVATION 04" && stage >= 16) {
+              addRecordLine(block, "An additional individual has been identified reviewing the archived records.");
+          }
+
+          if (title === "OBSERVATION 07" && stage >= 19) {
+              alterLine(block,
+                  "The signature belongs to the technician who has not yet signed this document.",
+                  "The signature belongs to the reader who has not yet signed this document.");
+          } else if (timesOpened[title] === 2 && stage >= 14) {
+              alterLine(block,
+                  "Inspection was suspended.",
+                  "Inspection was not suspended.");
+              alterLine(block,
+                  "The technician denies having done so.",
+                  "The technician no longer denies having done so.");
+              alterLine(block,
+                  "The file has not been executed.",
+                  "The file has been executed.");
+          }
+
+      }
+
+      // A temporary rewrite: the original returns when the record is closed.
+      function alterLine(block, from, to) {
+
+          block.querySelectorAll("p").forEach(function(line) {
+
+              if (line.textContent !== from) return;
+
+              line.textContent = to;
+              restoreOpened.push(function() { line.textContent = from; });
+
+          });
+
+      }
+
+      function archiveObservation(block) {
+
+          if (!block || block.dataset.archived === "true") return;
+
+          block.dataset.archived = "true";
+
+          block.classList.remove("current", "filing");
+          block.classList.add("archived", "folded");
+
+          const bookmark = document.createElement("button");
+
+          bookmark.type = "button";
+          bookmark.className = "observation-bookmark new";
+          bookmark.textContent = block.dataset.observation;
+
+          bookmark.addEventListener("click", function() {
+
+              const alreadyOpen = bookmark.classList.contains("active");
+
+              closeRecords();
+
+              if (!alreadyOpen) {
+
+                  onRecordOpened(block);
+
+                  block.classList.remove("folded");
+                  bookmark.classList.add("active");
+
+                  const target =
+                      block.getBoundingClientRect().top +
+                      window.scrollY -
+                      window.innerHeight * 0.3;
+
+                  window.scrollTo({
+                      top: target,
+                      behavior: "smooth"
+                  });
+
+              }
+
+          });
+
+          records[block.dataset.observation] = { block: block, bookmark: bookmark };
+
+          observationBookmarks.appendChild(bookmark);
+      }
+
+      // The filing sequence. The typewriter waits for this to finish.
+      async function fileObservation(block) {
+
+          // Reading time.
+          await wait(randomDelay(2000, 3000));
+
+          block.classList.add("filing");
+
+          const running = [];
+
+          // The left border darkens and the text fades.
+          running.push(animate(block, [{ borderLeftColor: "#555" }, { borderLeftColor: "#1b1b1b" }], 900));
+
+          Array.from(block.children).forEach(function(child) {
+              running.push(animate(child, [{ opacity: 1 }, { opacity: 0.12 }], 900));
+          });
+
+          await wait(950);
+
+          // The observation compresses vertically.
+          running.push(animate(block, [
+              { maxHeight: block.offsetHeight + "px", marginBottom: "30px", paddingBottom: "12px" },
+              { maxHeight: "0px", marginBottom: "0px", paddingBottom: "0px" }
+          ], 900));
+
+          await wait(950);
+
+          archiveObservation(block);
+
+          // Clear the animation styles so the record reopens normally.
+          running.forEach(function(animation) {
+              animation.cancel();
+              animations.delete(animation);
+          });
+
+          flicker();
+
+          await wait(700);
+
+      }
+
+      function activateObservation(block) {
+
+          if (!block) return;
+
+          block.classList.add("revealed", "current");
+          block.classList.remove("folded");
+
+          setStage(observationNumber(block) === 26 ? 20 : observationNumber(block));
+          flicker();
+
+      }
+
+      // The records being modified by something else. Each step runs
+      // between observations, after the numbered one has been filed.
+      function bookmarkOf(number) {
+
+          const record = records["OBSERVATION " + String(number).padStart(2, "0")];
+          return record ? record.bookmark : null;
+
+      }
+
+      function setBookmarkMissing(number, missing) {
+
+          const bookmark = bookmarkOf(number);
+
+          // Never pull away a record the reader currently has open.
+          if (!bookmark || (missing && bookmark.classList.contains("active"))) return;
+
+          bookmark.classList.toggle("missing", missing);
+
+      }
+
+      function renameBookmark(number, label) {
+
+          const bookmark = bookmarkOf(number);
+
+          if (bookmark) bookmark.textContent = label || records["OBSERVATION " + String(number).padStart(2, "0")].block.dataset.observation;
+
+      }
+
+      async function afterFiling(number) {
+
+          if (number === 16) setBookmarkMissing(5, true);
+
+          if (number === 18) {
+              setBookmarkMissing(5, false);
+              renameBookmark(9, "CURRENT OBSERVER");
+          }
+
+          if (number === 19) renameBookmark(13, "OBSERVATION   ");
+
+          if (number === 20) renameBookmark(9);
+
+          if (number === 21) renameBookmark(13);
+
+          if (number === 22) {
+
+              // Something reads through the archive, one record at a time.
+              for (let i = 1; i <= 22; i++) {
+                  const bookmark = bookmarkOf(i);
+                  if (!bookmark || bookmark.classList.contains("active")) continue;
+                  bookmark.style.borderColor = "#777";
+                  await wait(110);
+                  bookmark.style.borderColor = "";
+              }
+
+              setBookmarkMissing(10, true);
+
+          }
+
+          if (number === 23 && !document.querySelector(".observation-bookmark.active")) {
+
+              // A record opens by itself.
+              const record = records["OBSERVATION 15"];
+
+              if (record) {
+                  record.block.classList.remove("folded");
+                  record.bookmark.classList.add("active");
+                  flicker();
+                  await wait(3500);
+
+                  // Leave it alone if the reader has since taken over.
+                  if (record.bookmark.classList.contains("active")) {
+                      record.block.classList.add("folded");
+                      record.bookmark.classList.remove("active");
+                  }
+              }
+
+          }
+
+          if (number === 24) {
+              setBookmarkMissing(10, false);
+              renameBookmark(22, "SESSION 002");
+          }
+
+      }
+
+
+      // -----------------------------------------
+      // 7. CRT EFFECTS
+      // -----------------------------------------
+
+      const dimmer = document.getElementById("dimmer");
+      const staticLayer = document.getElementById("static");
+      const tearBar = document.getElementById("tearBar");
+
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      // Generate the static texture once, so no image files are needed.
+      (function() {
+
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 160;
+
+          const context = canvas.getContext("2d");
+          const image = context.createImageData(160, 160);
+
+          for (let i = 0; i < image.data.length; i += 4) {
+              const value = Math.random() * 255;
+              image.data[i] = image.data[i + 1] = image.data[i + 2] = value;
+              image.data[i + 3] = 255;
+          }
+
+          context.putImageData(image, 0, 0);
+          staticLayer.style.backgroundImage = "url(" + canvas.toDataURL() + ")";
+
+      })();
+
+      // A single soft dip in brightness. Deliberately never a rapid strobe.
+      function flicker() {
+
+          if (reducedMotion || stage < 3) return;
+
+          const depth = Math.min(0.45, 0.1 + stage * 0.014);
+
+          dimmer.animate([{ opacity: 0 }, { opacity: depth }, { opacity: 0 }], 160);
+
+      }
+
+      async function distort() {
+
+          if (reducedMotion) return;
+
+          const shift = (Math.random() < 0.5 ? -1 : 1) * (stage < 16 ? 2 : 5);
+
+          documentView.animate([
+              { transform: "none" },
+              { transform: "translateX(" + shift + "px) skewX(" + (stage >= 21 ? shift / 4 : 0) + "deg)" },
+              { transform: "none" }
+          ], { duration: 110, easing: "steps(2)" });
+
+          tearBar.classList.toggle("red", stage >= 16 && Math.random() < 0.45);
+          tearBar.style.top = randomDelay(5, 90) + "%";
+          tearBar.style.height = randomDelay(1, stage >= 21 ? 14 : 4) + "px";
+          tearBar.style.opacity = "1";
+
+          await wait(randomDelay(70, 160));
+
+          tearBar.style.opacity = "0";
+
+      }
+
+      async function burst() {
+
+          staticLayer.classList.add("burst");
+          await wait(randomDelay(120, 350));
+          staticLayer.classList.remove("burst");
+
+      }
+
+      async function runInterference() {
+
+          while (!documentFinished) {
+
+              if (stage >= 21) await wait(randomDelay(4000, 11000));
+              else if (stage >= 16) await wait(randomDelay(8000, 17000));
+              else if (stage >= 6) await wait(randomDelay(14000, 28000));
+              else await wait(randomDelay(30000, 55000));
+
+              if (documentFinished || encounterActive || stage < 2) continue;
+
+              if (stage < 6) flicker();
+              else pick([flicker, distort, burst])();
+
+              // Irregular double interference near the end.
+              if (stage >= 21 && Math.random() < 0.35) {
+                  await wait(randomDelay(250, 600));
+                  distort();
+              }
+
+          }
+
+      }
+
+
+      // -----------------------------------------
+      // 8. BACKGROUND MESSAGES, SECOND CURSOR, SESSIONS
+      // -----------------------------------------
+
+      // "from" is the earliest observation. Each wording is shown only once.
+      const messagePool = [
+          { from: 2,  text: "STILL HERE" },
+          { from: 4,  text: "SESSION 002" },
+          { from: 6,  text: "DO NOT CONTINUE" },
+          { from: 8,  text: "YOU MISSED SOMETHING" },
+          { from: 10, text: "IT IS NOT IN THE DIRECTORY" },
+          { from: 13, text: "STILL HERE." , after: "STILL HERE" },
+          { from: 16, text: "PLEASE DO NOT CONTINUE", after: "DO NOT CONTINUE" },
+          { from: 17, text: "SESSION 002 IS READING", after: "SESSION 002" },
+          { from: 18, text: "THANK YOU FOR KEEPING THE DOCUMENT OPEN." },
+          { from: 20, text: "YOU ARE STILL HERE", after: "STILL HERE." },
+          { from: 21, text: "BEHIND YOU" },
+          { from: 22, text: "YOU CONTINUED", after: "PLEASE DO NOT CONTINUE" },
+          { from: 23, text: "YOU MISSED IT AGAIN", after: "YOU MISSED SOMETHING" }
+      ];
+
+      const shownMessages = new Set();
+
+      // Prefer a spot that does not cross any text currently on screen.
+      function findEmptySpot(width, height) {
+
+          const occupied = Array.from(documentView.querySelectorAll(".compile.visible, .observation-bookmark"))
+              .map(function(element) {
+                  const range = document.createRange();
+                  range.selectNodeContents(element);
+                  return range.getBoundingClientRect();
+              });
+
+          let spot = null;
+
+          for (let attempt = 0; attempt < 30; attempt++) {
+
+              spot = {
+                  x: randomDelay(10, Math.max(10, window.innerWidth - width - 10)),
+                  y: randomDelay(50, Math.max(50, window.innerHeight - height - 80))
+              };
+
+              const clear = occupied.every(function(r) {
+                  return spot.x > r.right || spot.x + width < r.left ||
+                         spot.y > r.bottom || spot.y + height < r.top;
+              });
+
+              if (clear) return spot;
+
+          }
+
+          return spot;
+
+      }
+
+      async function showMessage(text) {
+
+          shownMessages.add(text);
+
+          const message = document.createElement("div");
+          message.className = "background-message";
+          message.setAttribute("aria-hidden", "true");
+          message.textContent = text;
+          document.body.appendChild(message);
+
+          const spot = findEmptySpot(message.offsetWidth, message.offsetHeight);
+          message.style.left = spot.x + "px";
+          message.style.top = spot.y + "px";
+
+          await wait(50);
+          message.classList.add("show");
+          await wait(randomDelay(2200, 3600));
+          message.classList.remove("show");
+          await wait(1300);
+          message.remove();
+
+      }
+
+      function nextMessage() {
+
+          const available = messagePool.filter(function(message) {
+              return stage >= message.from &&
+                     !shownMessages.has(message.text) &&
+                     (!message.after || shownMessages.has(message.after));
+          });
+
+          return available.length ? pick(available).text : null;
+
+      }
+
+      // A rectangle for the second cursor, in one of several places.
+      function cursorSpot() {
+
+          const base = documentView.getBoundingClientRect();
+
+          function endOfText(element) {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const rects = range.getClientRects();
+              if (!rects.length) return null;
+              const last = rects[rects.length - 1];
+              return { x: last.right - base.left + 4, y: last.top - base.top + (last.height - 14) / 2 };
+          }
+
+          function onScreen(element) {
+              const r = element.getBoundingClientRect();
+              return r.height > 0 && r.top > 0 && r.bottom < window.innerHeight - 70;
+          }
+
+          const spots = [];
+
+          // Inside an existing paragraph.
+          const paragraphs = Array.from(documentView.querySelectorAll("p.compile.visible:not(.cursor)"))
+              .filter(function(p) { return p.textContent && onScreen(p); });
+
+          if (paragraphs.length) spots.push(endOfText(pick(paragraphs)));
+
+          // Beneath the archive.
+          const archive = document.getElementById("observationArchive").getBoundingClientRect();
+          spots.push({ x: randomDelay(0, 60), y: archive.bottom - base.top + 8 });
+
+          // An empty area of the document.
+          spots.push({
+              x: randomDelay(Math.floor(base.width * 0.55), Math.floor(base.width - 20)),
+              y: randomDelay(40, Math.max(60, Math.floor(base.height - 120)))
+          });
+
+          // At the bottom, where the typewriter has not reached yet.
+          const last = entries[entries.length - 1];
+          const lastRect = last.getBoundingClientRect();
+          spots.push({ x: 0, y: lastRect.bottom - base.top + 10 });
+
+          return pick(spots.filter(Boolean));
+
+      }
+
+      async function showGhostCursor() {
+
+          const appearances = stage >= 16 ? 3 : 2;
+
+          for (let i = 0; i < appearances; i++) {
+
+              if (encounterActive || documentFinished) return;
+
+              const spot = cursorSpot();
+              const cursor = document.createElement("span");
+              cursor.className = "ghost-cursor";
+              cursor.setAttribute("aria-hidden", "true");
+              cursor.style.left = spot.x + "px";
+              cursor.style.top = spot.y + "px";
+              documentView.appendChild(cursor);
+
+              await wait(randomDelay(2500, 5000));
+              cursor.remove();
+              await wait(randomDelay(900, 2500));
+
+          }
+
+      }
+
+      const sessionNumber = document.getElementById("sessionNumber");
+      let sessionLabel = "SESSION 1";
+
+      async function sessionAnomaly() {
+
+          const options = ["ACTIVE SESSIONS: 2", "SESSION 001 / SESSION 002"];
+
+          if (stage >= 16) options.push("CONNECTED USERS: 3");
+
+          sessionNumber.textContent = pick(options);
+          flicker();
+          await wait(randomDelay(3500, 7000));
+          sessionNumber.textContent = sessionLabel;
+
+      }
+
+      function clearAmbient() {
+
+          document.querySelectorAll(".background-message, .ghost-cursor")
+              .forEach(function(item) { item.remove(); });
+
+          sessionNumber.textContent = sessionLabel;
+          staticLayer.classList.remove("burst");
+          tearBar.style.opacity = "0";
+
+      }
+
+      // One quiet event at a time, never alongside an encounter.
+      async function runDirector() {
+
+          let lastKind = "";
+
+          while (!documentFinished) {
+
+              if (stage >= 21) await wait(randomDelay(7000, 14000));
+              else if (stage >= 16) await wait(randomDelay(10000, 19000));
+              else if (stage >= 6) await wait(randomDelay(18000, 32000));
+              else await wait(randomDelay(40000, 65000));
+
+              if (documentFinished || encounterActive || stage < 2) continue;
+
+              const kinds = ["message"];
+
+              if (stage >= 16) kinds.push("message");
+              if (stage >= 7) kinds.push("cursor");
+              if (stage >= 11 && notificationShown) kinds.push("session");
+
+              const fresh = kinds.filter(function(kind) { return kind !== lastKind; });
+              lastKind = pick(fresh.length ? fresh : kinds);
+
+              if (lastKind === "cursor") await showGhostCursor();
+              else if (lastKind === "session") await sessionAnomaly();
+              else {
+                  const text = nextMessage();
+                  if (text) await showMessage(text);
+              }
+
+          }
+
+      }
+
+
+      // -----------------------------------------
+      // 9. SKULL ENCOUNTER
+      // -----------------------------------------
+
+      const skullEncounter = document.getElementById("skullEncounter");
+      const skullArt = document.getElementById("skullArt");
+
+      const skullDrawing = String.raw`
+
+
+           .
+                                                                                                                    .
+
+                                                                              .:--==+++====--:.
+                                                                       :=+++*+*++**#**###*******+++==-
+                           .                                     .--=++***********######*##########**++++=:                              .
+                                                             .:--=+++***##########%%%%#############*****++++=:
+                                                          .::-==+++++*#########%%%%%%%%%##%%%%%%%%%%###***+++++=:
+                                                        .:---==+=++**#####%%%%%%%%%%%%%%%%%%%%@@@@%@@@%%##*****+*+-
+                                                      .:------=+++###%%#%#####%##%%%%@@%%%%%%@@@@@%@%%@%%%#*******+=-
+                                                     :---=--==+**##%#%%%############%%%####%%%%%%@%%@@%@%%%%###*#*++==:
+                                                   .::---===+++=+######%##*##*#*#*##%%%%%#%%%*#%%%%%%%%%%%###%%#*#*+=+==:
+                                                  .:::-=--===+=+=*********+=*+*++*##%%%###***#######%#%##%%##**##+***+====
+                                                 .:::::--==+++++=+*++****#*****#**#*%#***+++*####+##%#%###%#*=+*#=+++===-+:                       .
+                                                ...:::::-=====-=+++#+*#####*******#*%#***#*#*#%%%####%######*##*=**=:===-:::
+                                                 ...:::::------==***###%%%%%%##*##*#%##***#*%%@@@@@@@@@%%#*#**++++===-=-::.:.
+                                                  .....--:---:==**###***+#%%%#%*+%#%%*%#%##@%%@@%#+#%%*%%%##**++*=+=--:.:..:.
+                                                      .:==-====++=-::.::..:.:-*##%%%%%*@%@%%*+::::::::+=**#%##***+-..:.-.....
+                                                       .-+=-==+-=--:::::::.-**#%+##+#*#+%+@@%*+::-----::+++#%#*%#**-.... .....
+                                              .      ...-==+-=:=-:-......:::::.::.::=-=-:------:-:.....--::-:-*%%%#=........:.
+                                              .    ...  ++*=-.:::-:.      ..::::::::..::-----:::         ....:--=*##+......:..
+                                               . ...  .===-::.              .......     ..:.::.                 :-::--.........
+                                               .     .:..::.                  ....  :##.......                    --.:=........
+                                              ..     -..::                     .   =.--#=.. .                      :::-:........
+                 .                          ..       ..:.             .           #:    =.                         ..::.:.......                           .
+                                                   :.....                        -:      -=    .                   ....:.......
+                                                   ......         .            .#:        %+==-                    .:==-::.....
+                                                    ..                     --:*+=.         +%*#*=:                 +#+++=:.....
+                                                   ... ..                *#***+=.          .+#*++##@@*+-         :#%##=++-.....
+                                                  .::.:-+*+.       =+#*##*++=+--            :+**####%%%%*%%%%%%%%%###*-*+++....
+                                .                ::.-:-=+*####**##=*#+++*=-----              -++:+++-+==--::::.--=+*+.=++++++.
+                                                -::::-.-+==-:..:----:::---=-:=:              :==:=----===--:::+==--+#*#*+*=+-:.
+                                               :..:-=**+=-::---::-:..::::---=-.       *.     .+=+==---:..-----+==+==---=-:====:
+                                               ....::::::--------::.....:-=-=+-      -*:     :*+++++-::::---:-===--=:--::--===.
+                                               :....:::::------::::....::---==#=    :++:.   =#*++++*#=:.::--:---=--==+++====-:
+                                               .:....::-::----:::::....:-====++#+--..:-::--+*+**#*#*+=--:---:--==--=-=++=---.                                  .
+                                                ...:::-=-----=-::::...:.-*+#*++*#**+++#*+***++###**+*+=:::-:-=+==--=++:.....
+                   .                              .-=-=:=-:::::-::...::-==+.%**+#*++#**+**#*+##%.%**#*#*----=-..............
+                                                        .+-  . .-:::++++*#*:%#%#**#%#*##%%#***+#+*#%*#+%#*--.          ....
+                                                                 :-*+##*##-@@**%%+--#=-%*+%@%#%#*-%*:%%###=.           ....
+                                                                 ..++*#=**=---::++::=+*-:.=+-:===++=:==%#*=:            ..
+                                                                 ::=*=*+=-+==*-..       .:-:::-- ::+=+=+*+=-
+                                                                  ==:-:...                         ......:=
+                                                                   -=::..                             ...::.
+                                                                    .                                           .
+
+                           .
+                                                                               .
+                                                                                                         .
+
+
+
+      `;
+
+      let skullSeen = false;
+
+      // Never awaited and never blocks: the reading carries on over it.
+      async function revealSkull() {
+
+          if (skullSeen) return;
+
+          skullSeen = true;
+
+          skullArt.textContent = skullDrawing;
+          skullEncounter.classList.add("visible");
+
+          await wait(5600 * SPEED);
+          skullEncounter.classList.remove("visible");
+
+      }
+
+
+      // -----------------------------------------
+      // 10. OTHER ENCOUNTERS
+      // -----------------------------------------
+
+      // Only the typing sequence starts encounters, and it waits for each
+      // one to end, so two can never overlap.
+      async function encounter(run) {
+
+          // Let the reader deal with the session popup first.
+          while (document.getElementById("notification").classList.contains("show")) {
+              await wait(300);
+          }
+
+          encounterActive = true;
+          clearAmbient();
+
+          await run();
+
+          encounterActive = false;
+
+      }
+
+      // CORRUPTED TEXT: the sentence repeats.
+      async function repeatingSentence(element) {
+
+          const original = element.textContent;
+          const echoes = [];
+
+          await wait(900);
+
+          for (let i = 0; i < 4; i++) {
+              const echo = document.createElement("p");
+              echo.textContent = original;
+              (echoes[i - 1] || element).after(echo);
+              echoes.push(echo);
+              followTyping(echo);
+              await wait(650 - i * 100);
+          }
+
+          await wait(700);
+          flicker();
+          echoes[3].textContent = "THE TECHNICIAN IS STILL HERE.";
+          echoes[3].className = "important";
+          await wait(2400);
+
+          echoes.forEach(function(echo) { echo.remove(); });
+          element.textContent = original;
+          flicker();
+          await wait(900);
+
+      }
+
+      // CORRUPTED TEXT: the sentence is replaced in place.
+      async function replacedSentence(element, variants) {
+
+          const original = element.textContent;
+
+          await wait(900);
+
+          for (const variant of variants) {
+              flicker();
+              element.textContent = variant;
+              await wait(1400);
+          }
+
+          element.textContent = original;
+          await wait(900);
+
+      }
+
+      // THE TELEPHONE
+      const phoneEncounter = document.getElementById("phoneEncounter");
+      const phoneArt = document.getElementById("phoneArt");
+      const phoneCaption = document.getElementById("phoneCaption");
+
+      // Draw the pixel telephone: "h" is the handset, "#" is the body.
+      (function() {
+
+          const pixels = [
+              "....hhhhhhhhhhhhhhhh....",
+              "..hhhhhhhhhhhhhhhhhhhh..",
+              ".hhhhhhhhhhhhhhhhhhhhhh.",
+              ".hhhhhh..........hhhhhh.",
+              ".hhhhh............hhhhh.",
+              ".......##......##.......",
+              ".......##......##.......",
+              ".....##############.....",
+              "....################....",
+              "....#####......#####....",
+              "...#####..#..#..#####...",
+              "...####..........####...",
+              "..#####..#.##.#..#####..",
+              "..#####..........#####..",
+              ".#######..#..#..#######.",
+              ".########......########.",
+              ".######################.",
+              ".######################.",
+              "..##................##.."
+          ];
+
+          const svg = "http://www.w3.org/2000/svg";
+          const handset = document.createElementNS(svg, "g");
+          handset.id = "handset";
+          phoneArt.appendChild(handset);
+
+          pixels.forEach(function(row, y) {
+              Array.from(row).forEach(function(pixel, x) {
+                  if (pixel === ".") return;
+                  const square = document.createElementNS(svg, "rect");
+                  square.setAttribute("x", x);
+                  square.setAttribute("y", y);
+                  square.setAttribute("width", 1);
+                  square.setAttribute("height", 1);
+                  (pixel === "h" ? handset : phoneArt).appendChild(square);
+              });
+          });
+
+      })();
+
+      // -----------------------------------------
+      // 10b. SOUND (everything is synthesised; no audio files)
+      // -----------------------------------------
+
+      // Browsers only allow sound after the reader has clicked or pressed a key.
+      let audio = null;
+      let mix = null;
+      let muted = false;
+      let startedByThisGesture = false;
+
+      const soundButton = document.getElementById("soundToggle");
+
+      function startAudio() {
+
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+
+          if (!AudioContext) return;
+
+          if (!audio) {
+              audio = new AudioContext();
+              buildMix();
+              startedByThisGesture = true;
+              soundButton.textContent = "sound: on";
+          }
+
+          if (audio.state === "suspended" && !isFrozen()) audio.resume();
+
+      }
+
+      ["pointerdown", "keydown", "touchend"].forEach(function(eventName) {
+          window.addEventListener(eventName, startAudio);
+      });
+
+      soundButton.addEventListener("click", function() {
+
+          startAudio();
+
+          // The click which first allowed sound should not also silence it.
+          if (startedByThisGesture) {
+              startedByThisGesture = false;
+              return;
+          }
+
+          muted = !muted;
+          soundButton.textContent = muted ? "sound: off" : "sound: on";
+          if (mix) mix.master.gain.setTargetAtTime(muted ? 0 : 0.9, audio.currentTime, 0.1);
+
+      });
+
+      window.addEventListener("click", function() {
+          setTimeout(function() { startedByThisGesture = false; }, 0);
+      });
+
+      function gainNode(value, output) {
+
+          const node = audio.createGain();
+          node.gain.value = value;
+          node.connect(output);
+          return node;
+
+      }
+
+      function filterNode(type, frequency, q, output) {
+
+          const node = audio.createBiquadFilter();
+          node.type = type;
+          node.frequency.value = frequency;
+          node.Q.value = q;
+          node.connect(output);
+          return node;
+
+      }
+
+      function drone(type, frequency, output) {
+
+          const node = audio.createOscillator();
+          node.type = type;
+          node.frequency.value = frequency;
+          node.connect(output);
+          node.start();
+
+      }
+
+      function loop(buffer, output) {
+
+          const node = audio.createBufferSource();
+          node.buffer = buffer;
+          node.loop = true;
+          node.connect(output);
+          node.start(0, Math.random() * 3);
+
+      }
+
+      // Slowly raises and lowers a gain.
+      function sway(target, rate, depth) {
+
+          const amount = audio.createGain();
+          amount.gain.value = depth;
+          amount.connect(target.gain);
+          drone("sine", rate, amount);
+
+      }
+
+      function buildMix() {
+
+          // A limiter on the way out, so nothing can spike.
+          const limiter = audio.createDynamicsCompressor();
+          limiter.threshold.value = -12;
+          limiter.knee.value = 8;
+          limiter.ratio.value = 12;
+          limiter.attack.value = 0.004;
+          limiter.release.value = 0.2;
+          limiter.connect(audio.destination);
+
+          const master = gainNode(muted ? 0 : 0.9, limiter);
+
+          mix = {
+              master: master,
+              mech: gainNode(0, master),
+              organic: gainNode(0, master),
+              flesh: gainNode(0, master),
+              heart: gainNode(0, master),
+              fx: gainNode(1, master)
+          };
+
+          const length = audio.sampleRate * 4;
+          mix.white = audio.createBuffer(1, length, audio.sampleRate);
+          mix.brown = audio.createBuffer(1, length, audio.sampleRate);
+          const white = mix.white.getChannelData(0);
+          const brown = mix.brown.getChannelData(0);
+          let level = 0;
+
+          for (let i = 0; i < length; i++) {
+              white[i] = Math.random() * 2 - 1;
+              level = (level + 0.02 * white[i]) / 1.02;
+              brown[i] = level * 3.5;
+          }
+
+          // Machine room: mains hum and fan.
+          drone("sine", 60, gainNode(0.07, mix.mech));
+          drone("sine", 120, gainNode(0.07, mix.mech));
+          drone("triangle", 180, gainNode(0.03, mix.mech));
+          drone("sine", 360, gainNode(0.008, mix.mech));
+          loop(mix.white, filterNode("bandpass", 650, 0.6, gainNode(0.05, mix.mech)));
+
+          // Between: low rumble and something wet moving.
+          loop(mix.brown, filterNode("lowpass", 160, 1, gainNode(0.5, mix.organic)));
+          const churn = gainNode(0.07, mix.organic);
+          loop(mix.brown, filterNode("bandpass", 480, 4, churn));
+          sway(churn, 0.31, 0.06);
+
+          // Inside: a deep chord and slow breathing.
+          const chord = filterNode("lowpass", 260, 2, gainNode(0.1, mix.flesh));
+          drone("sawtooth", 55, chord);
+          drone("sawtooth", 55.6, chord);
+          drone("sine", 82.4, chord);
+          const breath = gainNode(0.2, mix.flesh);
+          loop(mix.brown, filterNode("lowpass", 520, 1, breath));
+          sway(breath, 0.17, 0.17);
+
+      }
+
+      // A single shaped sound: a tone, or filtered noise, with a soft attack.
+      function blip(bus, options) {
+
+          const start = audio.currentTime + (options.delay || 0);
+          const duration = options.duration;
+          const gain = audio.createGain();
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(options.volume, start + (options.attack || 0.012));
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+          gain.connect(bus);
+
+          let source;
+          let sweep;
+
+          if (options.noise) {
+              source = audio.createBufferSource();
+              source.buffer = mix[options.noise];
+              const filter = filterNode(options.filter || "bandpass", options.from, options.q || 1, gain);
+              source.connect(filter);
+              sweep = filter.frequency;
+          } else {
+              source = audio.createOscillator();
+              source.type = options.type || "sine";
+              source.connect(gain);
+              sweep = source.frequency;
+              sweep.value = options.from;
+          }
+
+          sweep.setValueAtTime(options.from, start);
+          sweep.exponentialRampToValueAtTime(options.to || options.from, start + duration);
+
+          source.start(start, options.noise ? Math.random() * 2 : 0);
+          source.stop(start + duration + 0.05);
+
+      }
+
+      function audible() {
+
+          return mix && audio.state === "running" && !muted;
+
+      }
+
+      // Lub-dub. The upper layers let small speakers carry it.
+      function heartbeatSound(period) {
+
+          if (!audible()) return;
+
+          [[0, 1], [Math.min(0.28, period * 0.24), 0.7]].forEach(function(part) {
+              const delay = part[0];
+              const force = part[1];
+              blip(mix.heart, { delay: delay, from: 90, to: 40, duration: 0.26, volume: 0.85 * force });
+              blip(mix.heart, { delay: delay, type: "triangle", from: 175, to: 70, duration: 0.16, volume: 0.35 * force });
+              blip(mix.heart, { delay: delay, noise: "brown", filter: "lowpass", from: 420, to: 120, duration: 0.12, volume: 0.45 * force });
+          });
+
+      }
+
+      function wetSound() {
+
+          const base = randomDelay(220, 700);
+          const count = randomDelay(1, 4);
+
+          for (let i = 0; i < count; i++) {
+              blip(mix.organic, { delay: i * 0.09 + Math.random() * 0.05, noise: "white", from: base, to: base * 2.6,
+                                  q: 7, duration: 0.11, volume: 0.22 });
+          }
+
+      }
+
+      function knockSound() {
+
+          const pitch = randomDelay(180, 520);
+          blip(mix.mech, { noise: "white", from: pitch * 2, q: 5, duration: 0.2, volume: 0.12 });
+          blip(mix.mech, { type: "triangle", from: pitch, to: pitch * 0.97, duration: 1.4, volume: 0.045 });
+          blip(mix.mech, { delay: 0.35, noise: "white", from: pitch, q: 8, duration: 0.4, volume: 0.05 });
+
+      }
+
+      function stretchSound() {
+
+          if (!audible()) return;
+
+          blip(mix.fx, { type: "sawtooth", from: 95, to: 52, attack: 0.4, duration: 1.8, volume: 0.1 });
+          blip(mix.fx, { noise: "brown", from: 180, to: 620, q: 5, attack: 0.5, duration: 2, volume: 0.55 });
+          wetSound();
+
+      }
+
+      function popSound() {
+
+          if (!audible()) return;
+
+          blip(mix.fx, { noise: "white", filter: "lowpass", from: 4200, to: 220, duration: 0.45, volume: 0.55 });
+          blip(mix.fx, { from: 140, to: 32, duration: 0.7, volume: 0.8 });
+          for (let i = 0; i < 12; i++) {
+              blip(mix.fx, { delay: 0.12 + i * 0.07 + Math.random() * 0.05, noise: "white", from: randomDelay(500, 1800),
+                             to: 250, q: 9, duration: 0.09, volume: 0.2 * (1 - i / 14) });
+          }
+
+      }
+
+      let nextKnock = 0;
+      let nextWet = 0;
+
+      // Choose the mix for whatever the reader is looking at now.
+      function mixAudio() {
+
+          if (!audible() || isFrozen()) return;
+
+          function ramp(value) { return Math.min(1, Math.max(0, value)); }
+
+          // A reopened record sounds as it did when it was written.
+          const open = document.querySelector(".observation-block.archived:not(.folded)");
+          const viewing = open ? observationNumber(open) : stage;
+
+          let levels = {
+              mech: viewing < 8 ? 1 : Math.max(0.1, 1 - (viewing - 7) / 13),
+              organic: ramp((viewing - 7) / 10),
+              flesh: ramp((viewing - 15) / 8),
+              heart: viewing < 6 ? 0 : viewing < 10 ? 0.18 : ramp(0.32 + (viewing - 10) / 18)
+          };
+
+          if (document.body.classList.contains("inside")) {
+              levels = { mech: 0, organic: 0.8, flesh: 1, heart: 1 };
+          } else if (document.getElementById("closure").classList.contains("active")) {
+              levels = { mech: 0, organic: 1, flesh: 0.8, heart: 1 };
+          } else if (documentFinished && securityWarning.classList.contains("visible")) {
+              levels = { mech: 0.35, organic: 0.25, flesh: 0.3, heart: 0.45 };
+          }
+
+          // The telephone and the burst are given room.
+          const duck = phoneEncounter.classList.contains("visible") ? 0.15 : 1;
+          if (life.pressure > 0) levels.heart = 1;
+
+          Object.keys(levels).forEach(function(name) {
+              mix[name].gain.setTargetAtTime(levels[name] * duck, audio.currentTime, 1.2);
+          });
+
+          const now = performance.now();
+
+          if (levels.mech > 0.2 && now > nextKnock) {
+              nextKnock = now + randomDelay(6000, 15000);
+              knockSound();
+          }
+
+          if (levels.organic > 0.15 && now > nextWet) {
+              nextWet = now + randomDelay(1200, 6000 - levels.organic * 3000);
+              wetSound();
+          }
+
+      }
+
+      let ringNodes = [];
+
+      function startRing(seconds) {
+
+          if (!audible()) return;
+
+          const now = audio.currentTime;
+          const output = audio.createGain();
+
+          output.gain.setValueAtTime(0, now);
+
+          // A bell-like warble: the volume pulses 20 times a second.
+          for (let t = 0; t < seconds; t += 0.05) {
+              output.gain.setValueAtTime(0.13, now + t);
+              output.gain.setValueAtTime(0.02, now + t + 0.025);
+          }
+
+          output.gain.setValueAtTime(0, now + seconds);
+          output.connect(mix.fx);
+
+          [440, 480].forEach(function(frequency) {
+              const tone = audio.createOscillator();
+              tone.frequency.value = frequency;
+              tone.connect(output);
+              tone.start(now);
+              tone.stop(now + seconds);
+              ringNodes.push(tone);
+          });
+
+      }
+
+      function stopRing() {
+
+          ringNodes.forEach(function(tone) { tone.disconnect(); });
+          ringNodes = [];
+
+      }
+
+      async function telephone(caption, rings) {
+
+          await wait(1500); // the document simply stops
+
+          phoneCaption.textContent = "";
+          phoneEncounter.classList.add("visible");
+          await wait(1400);
+
+          for (let i = 0; i < rings; i++) {
+
+              phoneArt.classList.add("ringing");
+              startRing(1.2 / SPEED);
+              await wait(1200);
+              phoneArt.classList.remove("ringing");
+              stopRing();
+              await wait(1500);
+
+              if (i === 1 && caption) phoneCaption.textContent = caption;
+
+          }
+
+          phoneEncounter.classList.remove("visible");
+          await wait(1500);
+
+      }
+
+      // DOCUMENT DUPLICATION
+      async function duplicateDocument() {
+
+          await wait(800);
+
+          const copy = documentView.cloneNode(true);
+
+          copy.classList.add("duplicate");
+          copy.setAttribute("aria-hidden", "true");
+          copy.setAttribute("inert", "");
+          copy.style.left = (documentView.offsetLeft + 9) + "px";
+          copy.style.top = (documentView.offsetTop + 6) + "px";
+          copy.style.width = documentView.offsetWidth + "px";
+
+          document.body.appendChild(copy);
+          distort();
+
+          await wait(1700);
+
+          copy.remove();
+          flicker();
+          await wait(900);
+
+      }
+
+      // EMPTY OBSERVATION: stamped with the reader's own date and time.
+      async function emptyObservation(beforeBlock) {
+
+          const now = new Date();
+          const two = function(n) { return String(n).padStart(2, "0"); };
+
+          const block = document.createElement("section");
+          block.className = "observation-block undated";
+          block.dataset.observation = "OBSERVATION 26";
+
+          const heading = document.createElement("h2");
+          heading.className = "compile visible";
+          heading.textContent = "OBSERVATION 26";
+
+          const date = document.createElement("p");
+          date.className = "timestamp compile visible";
+          date.textContent = two(now.getMonth() + 1) + "/" + two(now.getDate()) + "/" + now.getFullYear() +
+              " // " + two(now.getHours()) + ":" + two(now.getMinutes());
+
+          const line = document.createElement("p");
+          line.className = "compile";
+          line.textContent = "You were not supposed to reach this point.";
+
+          block.append(heading, date, line);
+          logEntries.insertBefore(block, beforeBlock);
+
+          activateObservation(block);
+          followTyping(line);
+
+          await wait(6500);
+
+          line.classList.add("visible"); // all at once, no typewriter
+          await wait(1500);
+
+          await fileObservation(block);
+
+      }
+
+      // Encounters tied to specific lines of the existing text.
+      const lineEncounters = {
+          "OBSERVATION 08|Technician has requested that the terminal remain switched off.": function(element) {
+              return replacedSentence(element, [
+                  "Technician has requested that the terminal remain switched on.",
+                  "THE TERMINAL IS SWITCHED ON."
+              ]);
+          },
+          "OBSERVATION 09|The file has not been executed.": async function() {
+              await wait(900);
+              revealSkull();
+          },
+          "OBSERVATION 12|The response reads: REASSIGNMENT NO LONGER REQUIRED.": function() {
+              return telephone("", 4);
+          },
+          "OBSERVATION 15|The technician has requested immediate termination.": repeatingSentence,
+          "OBSERVATION 17|The document contains a second copy of the present inspection.": duplicateDocument,
+          "OBSERVATION 21|The telephone is ringing again.": function() {
+              return telephone("INCOMING CALL: CURRENT OBSERVER", 4);
+          },
+          "OBSERVATION 23|A series of irregular movements has been identified beneath the interface.": function() {
+              return burstVein();
+          },
+          "OBSERVATION 24|The entry is being written in real time.": function(element) {
+              return replacedSentence(element, [
+                  "The entry is being read in real time.",
+                  "YOU ARE READING IT IN REAL TIME."
+              ]);
+          }
+      };
+
+      // TEXT APPEARING TOO EARLY
+      async function prematureText(block) {
+
+          const lines = block.querySelectorAll("p.important");
+          const line = lines[lines.length - 1];
+
+          if (!line) return;
+
+          line.classList.add("premature");
+          await wait(750);
+          line.classList.remove("premature");
+          await wait(500);
+
+      }
+
+
+      // -----------------------------------------
+      // 11. SCROLLING-BASED ENCOUNTERS
+      // -----------------------------------------
+
+      // Each happens at most once, with a long gap between any two.
+      const scrollDone = new Set();
+      let lastScrollEvent = -Infinity;
+      let wentDown = false;
+      let leftRecord = false;
+
+      function claimScrollEvent(name) {
+
+          if (scrollDone.has(name)) return false;
+          if (performance.now() - lastScrollEvent < 60000 / SPEED) return false;
+
+          scrollDone.add(name);
+          lastScrollEvent = performance.now();
+          return true;
+
+      }
+
+      window.addEventListener("scroll", async function() {
+
+          // Ignore the page scrolling itself to follow the typing.
+          if (!userScrolling || encounterActive || documentFinished || isFrozen()) return;
+
+          const top = window.scrollY;
+          const bottom = top + window.innerHeight >= document.documentElement.scrollHeight - 4;
+
+          if (top > 150) wentDown = true;
+
+          // Scrolling back to an older, opened observation.
+          const open = document.querySelector(".observation-block.archived:not(.folded)");
+
+          if (open) {
+
+              const rect = open.getBoundingClientRect();
+              const visible = rect.bottom > 0 && rect.top < window.innerHeight;
+
+              if (!visible) {
+                  leftRecord = true;
+              } else if (leftRecord && stage >= 14 && claimScrollEvent("older")) {
+                  addRecordLine(open, "This record has been reviewed more than once.");
+              }
+
+          }
+
+          // Returning to the top.
+          if (top < 10 && wentDown && stage >= 10 && claimScrollEvent("top")) {
+
+              const title = documentView.querySelector("h1");
+              const tabTitle = document.title;
+
+              title.textContent = "OBSERVER RECORD";
+              document.title = "MAINTENANCE RECORD // 002";
+              await wait(1800);
+              title.textContent = title.dataset.original;
+              document.title = tabTitle;
+
+          }
+
+          // Reaching the bottom: a line that has not been typed yet.
+          if (bottom && top > 0 && stage >= 12 && claimScrollEvent("bottom")) {
+
+              const line = entries.find(function(item) {
+                  return item.textContent === "your not allowed to be here.";
+              });
+
+              if (line && !line.dataset.original) {
+                  line.classList.add("premature");
+                  await wait(1600);
+                  line.classList.remove("premature");
+              }
+
+          }
+
+      }, { passive: true });
+
+
+      // -----------------------------------------
+      // 12. TYPEWRITER SYSTEM
+      // -----------------------------------------
+
+      const entries = Array.from(document.querySelectorAll(".compile"));
+
+      // Typing speed (milliseconds per character).
+      const MIN_SPEED = 20;
+      const MAX_SPEED = 40;
+
+      async function typeEntry(element) {
+
+          element.dataset.original = element.textContent;
+          element.textContent = "";
+
+          element.classList.remove("premature");
+          element.classList.add("visible", "cursor");
+
+          for (const character of element.dataset.original) {
+
+              element.textContent += character;
+
+              followTyping(element);
+
+              let delay = randomDelay(MIN_SPEED, MAX_SPEED);
+
+              if (character === " ") {
+                  delay = randomDelay(35, 55);
+              }
+
+              await wait(delay);
+
+          }
+
+          element.classList.remove("cursor");
+
+      }
+
+      // Everything happens in order here: type, encounter, file, continue.
+      async function runDocument(startIndex) {
+
+          for (let i = startIndex; i < entries.length; i++) {
+
+              const element = entries[i];
+              const block = element.closest(".observation-block");
+
+              await typeEntry(element);
+
+              // Detect the new session only after Observation 03's timestamp.
+              if (element.dataset.sessionTrigger === "true") {
+                  detectNewSession();
+              }
+
+              if (block) {
+                  const run = lineEncounters[block.dataset.observation + "|" + element.dataset.original];
+                  if (run) await encounter(function() { return run(element); });
+              }
+
+              const nextElement = entries[i + 1];
+
+              const nextBlock = nextElement
+                  ? nextElement.closest(".observation-block")
+                  : null;
+
+              if (block && block !== nextBlock) {
+
+                  await fileObservation(block);
+                  await afterFiling(observationNumber(block));
+
+                  if (observationNumber(block) === 20) {
+                      await encounter(function() { return emptyObservation(nextBlock); });
+                  }
+
+              }
+
+              if (nextBlock && block !== nextBlock) {
+
+                  activateObservation(nextBlock);
+                  await wait(600);
+
+                  if (stage === 22 || stage === 24) await prematureText(nextBlock);
+
+              } else if (!block || block === nextBlock) {
+
+                  // Pause between lines.
+                  await wait(randomDelay(350, 550));
+
+              }
+
+          }
+
+          finishDocument();
+
+      }
+
+
+      // -----------------------------------------
+      // 13. NEW SESSION NOTIFICATION
+      // -----------------------------------------
+
+      let notificationShown = false;
+
+      function detectNewSession() {
+
+          if (notificationShown) return;
+
+          notificationShown = true;
+
+          sessionLabel = "SESSION 2";
+          sessionNumber.textContent = sessionLabel;
+
+          document.getElementById("notification").classList.add("show");
+
+      }
+
+      document.getElementById("openSession")
+          .addEventListener("click", function() {
+
+              document.getElementById("notification").classList.remove("show");
+
+          });
+
+
+      // -----------------------------------------
+      // 14. PAUSE / UNPAUSE
+      // -----------------------------------------
+
+      let saidICanWait = false;
+
+      document.getElementById("pauseObservations")
+          .addEventListener("click", function() {
+
+              if ((documentFinished && !entryGranted) || freezeReasons.has("user")) return;
+
+              setFrozen("user", true);
+
+              // Once, late in the document, pausing is noticed.
+              // (A normal timeout: the document's own clock is frozen.)
+              if (stage >= 18 && !saidICanWait) {
+
+                  saidICanWait = true;
+
+                  setTimeout(function() {
+
+                      if (!freezeReasons.has("user")) return;
+
+                      clearAmbient();
+
+                      const message = document.createElement("div");
+                      message.className = "background-message";
+                      message.textContent = "I CAN WAIT";
+                      message.style.right = "12%";
+                      message.style.top = "45%";
+                      document.body.appendChild(message);
+                      message.offsetWidth;
+                      message.classList.add("show");
+
+                      setTimeout(function() { message.remove(); }, 3500);
+
+                  }, 5000);
+
+              }
+
+          });
+
+      document.getElementById("unpauseObservations")
+          .addEventListener("click", function() {
+
+              if (documentFinished && !entryGranted) return;
+
+              setFrozen("user", false);
+
+          });
+
+
+      // -----------------------------------------
+      // 15. DOCUMENT ENDING
+      // -----------------------------------------
+
+      function finishDocument() {
+
+          if (documentFinished) return;
+
+          documentFinished = true;
+
+          clearAmbient();
+          stopRing();
+
+          document.getElementById("notification").classList.remove("show");
+
+          skullEncounter.classList.remove("visible");
+          phoneEncounter.classList.remove("visible");
+
+          // Ending flash, then the final security message.
+
+          document.getElementById("flash").classList.add("active");
+
+          setTimeout(function() {
+
+              document.getElementById("securityWarning").classList.add("visible");
+
+              // A paused reader must not stay paused behind the ending.
+              setFrozen("user", false);
+
+              setTimeout(openTerminal, 4500 / SPEED);
+
+              setTimeout(function() {
+                  document.getElementById("afterword").classList.add("show");
+              }, 9000 / SPEED);
+
+          }, 650);
+
+      }
+
+
+      // -----------------------------------------
+      // 16. DECAY AND THE LIVING VEIN SYSTEM
+      // -----------------------------------------
+
+      const flesh = document.getElementById("flesh");
+      let decayPhase = 0;
+
+      // Repeatable randomness, so a resized window keeps the same anatomy.
+      function seeded(seed) {
+
+          return function(min, max) {
+              seed = (seed + 0x6D2B79F5) | 0;
+              let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+              t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+              return min + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (max - min);
+          };
+
+      }
+
+      // A wandering course. The turn has momentum, so it bends but never zigzags.
+      function course(x, y, angle, length, random) {
+
+          const points = [{ x: x, y: y }];
+          let turn = 0;
+
+          for (let travelled = 0; travelled < length; travelled += 7) {
+              turn = turn * 0.82 + random(-0.075, 0.075);
+              angle += turn;
+              x += Math.cos(angle) * 7;
+              y += Math.sin(angle) * 7;
+              points.push({ x: x, y: y, a: angle });
+          }
+
+          points[0].a = points[1] ? points[1].a : angle;
+          return points;
+
+      }
+
+      function vessel(points, thick, thin, from, random) {
+
+          return { points: points, thick: thick, thin: thin, from: from, seed: random(0, 100), grown: 0 };
+
+      }
+
+      // A trunk that tapers, throwing off thinner branches, which branch again.
+      function growTree(list, x, y, angle, length, thick, depth, from, random) {
+
+          const points = course(x, y, angle, length, random);
+          list.push(vessel(points, thick, thick * 0.3, from, random));
+
+          if (depth <= 0) return;
+
+          const branches = Math.round(random(3, 5));
+          let side = random(0, 1) < 0.5 ? -1 : 1;
+
+          for (let i = 0; i < branches; i++) {
+              const along = (i + random(0.35, 0.9)) / (branches + 0.4);
+              const p = points[Math.floor(along * (points.length - 1))];
+              const width = thick * (1 - along * 0.7) * random(0.45, 0.68);
+              side = -side;
+              growTree(list, p.x, p.y, p.a + side * random(0.45, 1.15), length * random(0.3, 0.55),
+                       width, depth - 1, from + 1 + Math.floor(along * 2), random);
+          }
+
+      }
+
+      // Join neighbouring ends, so the system is one network and not separate trees.
+      function connectEnds(list, count, random) {
+
+          const ends = list.map(function(v) { return { v: v, p: v.points[v.points.length - 1] }; });
+          let made = 0;
+
+          for (let attempt = 0; attempt < count * 30 && made < count; attempt++) {
+
+              const a = ends[Math.floor(random(0, ends.length))];
+              const b = ends[Math.floor(random(0, ends.length))];
+              const distance = Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y);
+
+              if (a === b || distance < 40 || distance > 190) continue;
+
+              const bend = random(-0.4, 0.4) * distance;
+              const mx = (a.p.x + b.p.x) / 2 - (b.p.y - a.p.y) / distance * bend;
+              const my = (a.p.y + b.p.y) / 2 + (b.p.x - a.p.x) / distance * bend;
+              const points = [];
+
+              for (let t = 0; t <= 1.001; t += 0.07) {
+                  const u = 1 - t;
+                  points.push({
+                      x: u * u * a.p.x + 2 * u * t * mx + t * t * b.p.x + random(-1.5, 1.5),
+                      y: u * u * a.p.y + 2 * u * t * my + t * t * b.p.y + random(-1.5, 1.5)
+                  });
+              }
+
+              list.push(vessel(points, a.v.thin * 1.3 + 0.6, b.v.thin + 0.5, Math.max(a.v.from, b.v.from) + 1, random));
+              made++;
+
+          }
+
+      }
+
+      // The outline of a vessel: tapered, with an uneven wall.
+      function tube(context, v, first, last, swell, offsetX, offsetY) {
+
+          const points = v.points;
+          const left = [];
+          const right = [];
+
+          for (let i = first; i <= last; i++) {
+              const before = points[Math.max(0, i - 1)];
+              const after = points[Math.min(points.length - 1, i + 1)];
+              const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+              const nx = -(after.y - before.y) / length;
+              const ny = (after.x - before.x) / length;
+              const along = i / Math.max(1, points.length - 1);
+              const wall = 1 + 0.17 * Math.sin(i * 0.55 + v.seed) + 0.09 * Math.sin(i * 1.7 + v.seed * 3);
+              const r = Math.max(0.35, (v.thick + (v.thin - v.thick) * along) * wall * swell(i) / 2);
+              const x = points[i].x + offsetX;
+              const y = points[i].y + offsetY;
+              left.push([x + nx * r, y + ny * r]);
+              right.push([x - nx * r, y - ny * r]);
+          }
+
+          context.beginPath();
+          left.forEach(function(p, i) { context[i ? "lineTo" : "moveTo"](p[0], p[1]); });
+          right.reverse().forEach(function(p) { context.lineTo(p[0], p[1]); });
+          context.closePath();
+          context.fill();
+
+      }
+
+      const steady = function() { return 1; };
+
+      // Shadow beneath, dark wall, fuller core, then a thin wet highlight.
+      function drawVessels(context, list, colours, swell) {
+
+          swell = swell || steady;
+
+          [[1.9, colours[0], 0.25], [1, colours[1], 0], [0.55, colours[2], -0.07], [0.14, colours[3], -0.22]]
+              .forEach(function(layer) {
+
+                  context.fillStyle = layer[1];
+
+                  list.forEach(function(v) {
+                      const last = Math.round((v.points.length - 1) * (v.grown === undefined ? 1 : v.grown));
+                      if (last < 1) return;
+                      const lift = layer[2] * v.thick;
+                      tube(context, v, 0, last, function(i) { return layer[0] * swell(i); }, lift, lift);
+                  });
+
+              });
+
+      }
+
+      const SURFACE = ["rgba(8,0,2,0.28)", "#4a0710", "#7e111d", "rgba(235,125,110,0.38)"];
+      const DEEP = ["rgba(8,0,2,0.2)", "rgba(52,6,22,0.85)", "rgba(80,14,34,0.8)", "rgba(150,60,80,0.15)"];
+
+      // The system behind the record.
+      const veinCanvas = document.createElement("canvas");
+      const deepLayer = document.createElement("canvas");
+      const surfaceLayer = document.createElement("canvas");
+      flesh.appendChild(veinCanvas);
+
+      let surfaceVeins = [];
+      let deepVeins = [];
+      let veinStage = 0;
+      let veinsDirty = true;
+
+      function buildVeins() {
+
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          const size = Math.max(w, h);
+          const scale = Math.min(1, Math.max(0.55, w / 1200));
+          const random = seeded(5005);
+
+          [veinCanvas, surfaceLayer].forEach(function(c) { c.width = w; c.height = h; });
+          deepLayer.width = Math.ceil(w / 3);
+          deepLayer.height = Math.ceil(h / 3);
+
+          surfaceVeins = [];
+          deepVeins = [];
+
+          // x, y, direction, thickness, first observation. Margins first.
+          [[w + 10, h * 0.18, 2.95, 24, 9], [w + 10, h * 0.78, 3.55, 19, 12], [-10, h * 0.95, -0.75, 17, 15],
+           [w * 0.82, h + 10, -1.8, 22, 17], [-10, h * 0.08, 0.35, 12, 20], [w + 10, h * 0.48, 3.14, 15, 22]]
+              .forEach(function(r) {
+                  growTree(surfaceVeins, r[0], r[1], r[2], size * 0.52, r[3] * scale, 2, r[4], random);
+              });
+
+          [[w * 0.6, -10, 1.7, 30, 10], [w + 10, h * 0.95, 3.8, 34, 14], [-10, h * 0.5, -0.1, 26, 18], [w * 0.3, h + 10, -1.3, 30, 21]]
+              .forEach(function(r) {
+                  growTree(deepVeins, r[0], r[1], r[2], size * 0.6, r[3] * scale, 2, r[4], random);
+              });
+
+          connectEnds(surfaceVeins, 22, random);
+          connectEnds(deepVeins, 12, random);
+
+          surfaceVeins.concat(deepVeins).forEach(function(v) {
+              v.grown = veinStage >= v.from ? 1 : 0;
+          });
+
+          veinsDirty = true;
+
+      }
+
+      function paintVeinLayers() {
+
+          let context = surfaceLayer.getContext("2d");
+          context.clearRect(0, 0, surfaceLayer.width, surfaceLayer.height);
+          drawVessels(context, surfaceVeins, SURFACE);
+
+          // Drawn small and stretched, which pushes it back out of focus.
+          context = deepLayer.getContext("2d");
+          context.setTransform(1, 0, 0, 1, 0, 0);
+          context.clearRect(0, 0, deepLayer.width, deepLayer.height);
+          context.scale(1 / 3, 1 / 3);
+          drawVessels(context, deepVeins, DEEP);
+
+          veinsDirty = false;
+
+      }
+
+      let lastPaint = 0;
+
+      function drawVeins(now, delta) {
+
+          if (veinStage < 9) return;
+
+          let growing = false;
+
+          surfaceVeins.concat(deepVeins).forEach(function(v) {
+              if (veinStage >= v.from && v.grown < 1) {
+                  v.grown = reducedMotion ? 1 : Math.min(1, v.grown + delta * SPEED / 7);
+                  growing = true;
+              }
+          });
+
+          if (veinsDirty || (growing && now - lastPaint > 180)) {
+              paintVeinLayers();
+              lastPaint = now;
+          }
+
+          if (growing) veinsDirty = true;
+
+          const w = veinCanvas.width;
+          const h = veinCanvas.height;
+          const context = veinCanvas.getContext("2d");
+          const squeeze = reducedMotion ? 0 : life.squeeze;
+
+          context.clearRect(0, 0, w, h);
+
+          function contract(layer, amount) {
+              const dw = w * (1 + amount);
+              const dh = h * (1 + amount);
+              context.drawImage(layer, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          }
+
+          contract(deepLayer, 0.004 + life.late * 0.012);
+          contract(surfaceLayer, squeeze * (0.006 + life.late * 0.018));
+
+          // Boluses of pressure travel outward along the thicker vessels.
+          if (!reducedMotion) {
+              context.fillStyle = "rgba(150,24,34," + (0.25 + squeeze * 0.3) + ")";
+              surfaceVeins.forEach(function(v) {
+                  if (v.thick < 6 || v.grown < 1) return;
+                  const count = v.points.length - 1;
+                  const centre = ((life.beats * 0.5 + v.seed) % 1) * count;
+                  const first = Math.max(0, Math.floor(centre - 7));
+                  const last = Math.min(count, Math.ceil(centre + 7));
+                  if (last - first < 2) return;
+                  tube(context, v, first, last, function(i) {
+                      return 0.5 + 0.75 * Math.pow(Math.cos(Math.min(1, Math.abs(i - centre) / 7) * Math.PI / 2), 2);
+                  }, 0, 0);
+              });
+          }
+
+          // Thin the veins out behind the text column.
+          const column = documentView.getBoundingClientRect();
+          const clear = context.createLinearGradient(column.left - 40, 0, column.right + 70, 0);
+          clear.addColorStop(0, "rgba(0,0,0,0.5)");
+          clear.addColorStop(0.85, "rgba(0,0,0,0.65)");
+          clear.addColorStop(1, "rgba(0,0,0,0)");
+          context.globalCompositeOperation = "destination-out";
+          context.fillStyle = clear;
+          context.fillRect(0, 0, column.right + 70, h);
+          context.globalCompositeOperation = "source-over";
+
+      }
+
+      // One heartbeat drives the veins, the tissue and the sound.
+      const life = { clock: 0, beats: 0, squeeze: 0, late: 0, period: 1.6, pressure: 0 };
+      let previousFrame = null;
+      let lastBeat = -1;
+
+      function pulse(now) {
+
+          const delta = previousFrame === null ? 0 : Math.min(0.05, (now - previousFrame) / 1000);
+          previousFrame = now;
+
+          if (!isFrozen()) {
+
+              const inside = document.body.classList.contains("inside");
+              life.late = inside ? 1 : Math.min(1, Math.max(0, stage - 9) / 16);
+              life.period = inside ? 1.25 : (1.7 - life.late * 0.55) * (1 - life.pressure * 0.5);
+              life.beats += delta / life.period;
+
+              const phase = life.beats % 1;
+              life.squeeze = Math.exp(-Math.pow((phase - 0.1) * 14, 2)) +
+                             0.6 * Math.exp(-Math.pow((phase - 0.32) * 14, 2));
+
+              if (Math.floor(life.beats) !== lastBeat) {
+                  lastBeat = Math.floor(life.beats);
+                  heartbeatSound(life.period);
+              }
+
+              life.clock += delta;
+              if (!inside) drawVeins(now, delta);
+
+          }
+
+          requestAnimationFrame(pulse);
+
+      }
+
+      function startLife() {
+
+          buildVeins();
+          window.addEventListener("resize", buildVeins);
+          requestAnimationFrame(pulse);
+          setInterval(mixAudio, 250);
+
+      }
+
+      function phaseFor(number) {
+
+          return number >= 20 ? 3 : number >= 14 ? 2 : number >= 8 ? 1 : 0;
+
+      }
+
+      // Called by setStage() each time the reader gets further.
+      function applyDecay(number) {
+
+          decayPhase = phaseFor(number);
+          document.body.dataset.phase = decayPhase;
+
+          const amount = Math.max(0, number - 8) / 15;
+          document.documentElement.style.setProperty("--flesh", Math.min(1, amount).toFixed(3));
+
+          veinStage = number;
+          veinsDirty = true;
+
+          const heading = document.querySelector(".archive-heading");
+          if (number >= 19) heading.textContent = "Internal material";
+          else if (number >= 14) heading.textContent = "Indexed passages";
+
+      }
+
+      // A paced animation which stops with the rest of the document.
+      function timeline(duration, draw) {
+
+          return new Promise(function(resolve) {
+
+              let elapsed = 0;
+              let previous = null;
+
+              function step(now) {
+                  if (previous !== null && !isFrozen()) elapsed += Math.min(50, now - previous) * SPEED;
+                  previous = now;
+                  const t = Math.min(1, elapsed / duration);
+                  draw(t);
+                  if (t < 1) requestAnimationFrame(step);
+                  else resolve();
+              }
+
+              requestAnimationFrame(step);
+
+          });
+
+      }
+
+      function ease(t) {
+
+          t = Math.min(1, Math.max(0, t));
+          return t * t * (3 - 2 * t);
+
+      }
+
+
+      // THE BURST: one vessel fills until it cannot hold. Once only.
+      let burstDone = false;
+
+      async function burstVein() {
+
+          if (burstDone) return;
+          burstDone = true;
+
+          const layer = document.getElementById("burstLayer");
+          const context = layer.getContext("2d");
+          const w = layer.width = window.innerWidth;
+          const h = layer.height = window.innerHeight;
+          const random = seeded(23);
+          const column = documentView.getBoundingClientRect();
+          const beside = w - column.right > 190;
+
+          // Beside the text where there is room, otherwise low behind it.
+          const x = beside ? column.right + (w - column.right) * 0.52 : -20;
+          const y = beside ? -20 : h * 0.76;
+          const main = vessel(course(x, y, beside ? 1.62 : -0.05, (beside ? h : w) + 60, random), 20, 15, 0, random);
+          main.grown = 1;
+
+          const weak = Math.floor(Math.min(main.points.length - 1, (beside ? h * 0.46 : w * 0.7) / 7));
+          const point = main.points[weak];
+          const branches = [];
+
+          for (let i = 8; i < main.points.length - 4; i += 11) {
+              const p = main.points[i];
+              growTree(branches, p.x, p.y, p.a + (i % 2 ? 1 : -1) * random(0.6, 1.2), random(60, 150), random(4, 8), 1, 0, random);
+          }
+
+          branches.forEach(function(v) { v.grown = 1; });
+
+          const drops = Array.from({ length: 90 }, function() {
+              const angle = random(0, Math.PI * 2);
+              const speed = random(40, 330);
+              return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: random(1.5, 7) };
+          });
+
+          layer.classList.add("active");
+
+          // Filling.
+          let throb = 0;
+          await timeline(9000, function(t) {
+              life.pressure = ease(t);
+              const beat = life.squeeze * (0.12 + t * 0.4);
+              throb = 1 + t * t * 2.3;
+              context.clearRect(0, 0, w, h);
+              context.globalAlpha = Math.min(1, t * 5);
+              drawVessels(context, branches, SURFACE);
+              drawVessels(context, [main], ["rgba(8,0,2,0.35)", "#55070f", t > 0.7 ? "#a5182a" : "#85121f", "rgba(255,170,150," + (0.35 + t * 0.4) + ")"],
+                  function(i) {
+                      const near = Math.exp(-Math.pow((i - weak) / (6 + t * 5), 2));
+                      return 1 + near * (throb - 1) + beat * (0.25 + near);
+                  });
+              context.globalAlpha = 1;
+          });
+
+          // Release.
+          life.pressure = 0;
+          popSound();
+
+          if (!reducedMotion) {
+              const shake = [];
+              for (let i = 0; i < 10; i++) {
+                  const force = 11 * (1 - i / 10);
+                  shake.push({ transform: "translate(" + random(-force, force) + "px," + random(-force, force) + "px)",
+                               filter: "blur(" + (force / 7) + "px)" });
+              }
+              shake.push({ transform: "none", filter: "none" });
+              documentView.animate(shake, { duration: 650 });
+              distort();
+          }
+
+          await timeline(4200, function(t) {
+              const fly = 1 - Math.pow(1 - Math.min(1, t * 3), 3);
+              context.clearRect(0, 0, w, h);
+              context.globalAlpha = 1 - ease((t - 0.55) / 0.45);
+              drawVessels(context, branches, SURFACE);
+              drawVessels(context, [main], SURFACE, function(i) {
+                  // Torn and slack where it burst.
+                  return 1 - 0.85 * Math.exp(-Math.pow((i - weak) / 4, 2));
+              });
+              // Ragged droplets which slow, sag and stretch downward.
+              drops.forEach(function(d, i) {
+                  const px = point.x + d.vx * fly * 0.75;
+                  const py = point.y + d.vy * fly * 0.75 + t * t * (40 + d.r * 22);
+                  context.fillStyle = i % 3 ? "#6d0a15" : "#9c1a26";
+                  context.beginPath();
+                  context.ellipse(px, py, d.r * 0.75, d.r * (0.8 + t * 1.6 + (1 - fly)),
+                                  fly < 0.9 ? Math.atan2(d.vy, d.vx) - Math.PI / 2 : 0, 0, Math.PI * 2);
+                  context.fill();
+                  context.beginPath();
+                  context.arc(px - d.vx * 0.04, py - d.vy * 0.04, d.r * 0.35, 0, Math.PI * 2);
+                  context.fill();
+              });
+              context.globalAlpha = 1;
+          });
+
+          layer.classList.remove("active");
+
+      }
+
+
+      // THE CLOSURE: vessels reach from both walls, take hold and draw the room shut.
+      async function closeAround(squeezed, whenCovered) {
+
+          const layer = document.getElementById("closure");
+          const context = layer.getContext("2d");
+          const w = layer.width = window.innerWidth;
+          const h = layer.height = window.innerHeight;
+          const random = seeded(Math.floor(Math.random() * 1e6));
+          const size = Math.min(1.2, Math.max(0.55, w / 1100));
+          const count = 6;
+          const arms = [];
+          const twigs = [];
+          const grips = [];
+
+          function reach(x0, y0, x1, y1) {
+              const points = [];
+              const steps = 60;
+              const phase = random(0, 6);
+              const sag = random(-0.14, 0.14) * h;
+              for (let i = 0; i <= steps; i++) {
+                  const t = i / steps;
+                  const wave = Math.sin(t * 7 + phase) * 22 * Math.sin(t * Math.PI) + Math.sin(t * 19 + phase) * 5;
+                  points.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag + wave });
+              }
+              points.forEach(function(p, i) {
+                  const q = points[Math.min(steps, i + 1)], o = points[Math.max(0, i - 1)];
+                  p.a = Math.atan2(q.y - o.y, q.x - o.x);
+              });
+              return points;
+          }
+
+          for (let i = 0; i < count; i++) {
+
+              const meetY = (i + 0.5) / count * h + random(-0.05, 0.05) * h;
+              const meetX = w / 2 + random(-0.09, 0.09) * w;
+
+              [-1, 1].forEach(function(side) {
+
+                  const edge = side < 0 ? -30 : w + 30;
+                  const arm = vessel(reach(edge, meetY + random(-0.18, 0.18) * h, meetX - side * 12, meetY + side * 9),
+                                     random(34, 58) * size, 7 * size, 0, random);
+                  arm.side = side;
+                  arm.delay = random(0, 0.05);
+                  arms.push(arm);
+
+                  for (let j = 10; j < 56; j += 9) {
+                      const p = arm.points[j];
+                      const own = [];
+                      growTree(own, p.x, p.y, p.a + (random(0, 1) < 0.5 ? -1 : 1) * random(0.5, 1.3),
+                               random(50, 170) * size, random(5, 12) * size, 1, 0, random);
+                      own.forEach(function(t) { t.at = arm.delay + j / 60 * 0.12; twigs.push(t); });
+                  }
+
+                  // The tip overshoots and twines unevenly around the one from the other wall.
+                  const twine = [];
+                  const phase = random(-0.5, 0.5) + (side < 0 ? 0 : Math.PI);
+                  const reachPast = random(60, 150) * size;
+                  const turns = random(1.2, 2.3);
+                  for (let k = 0; k <= 40; k++) {
+                      const u = k / 40;
+                      const spread = (6 + 20 * Math.sin(u * Math.PI)) * size * (1 + 0.35 * Math.sin(u * 17 + i));
+                      twine.push({ x: meetX + side * 55 * size - side * u * (reachPast + 55 * size),
+                                   y: meetY + side * 9 * (1 - u) + Math.sin(u * Math.PI * 2 * turns + phase) * spread });
+                  }
+                  grips.push(vessel(twine, random(10, 17) * size, 1.5, 0, random));
+
+                  [14, 29].forEach(function(k) {
+                      const hook = course(twine[k].x, twine[k].y, random(0, Math.PI * 2), random(25, 60) * size, random);
+                      grips.push(vessel(hook, 5 * size, 1, 0, random));
+                  });
+
+              });
+
+          }
+
+          // The dense mesh which finishes the job.
+          const mesh = document.createElement("canvas");
+          mesh.width = w;
+          mesh.height = h;
+          const meshContext = mesh.getContext("2d");
+          meshContext.fillStyle = "#1d0206";
+          meshContext.fillRect(0, 0, w, h);
+
+          const deep = [];
+          const near = [];
+          for (let i = 0; i < 14; i++) {
+              const list = i % 2 ? deep : near;
+              const leftSide = i % 4 < 2;
+              growTree(list, leftSide ? -10 : w + 10, random(0, h), (leftSide ? 0 : Math.PI) + random(-0.8, 0.8),
+                       w * random(0.4, 0.75), random(16, 34) * size, 2, 0, random);
+          }
+          connectEnds(near, 40, random);
+          deep.concat(near).forEach(function(v) { v.grown = 1; });
+          drawVessels(meshContext, deep, DEEP);
+          drawVessels(meshContext, near, SURFACE);
+
+          // The edge of the wall as it is hauled inward: furthest where a vessel pulls.
+          function wall(side, amount) {
+              const base = side < 0 ? -90 : w + 90;
+              const edge = [];
+              for (let y = -40; y <= h + 40; y += 20) {
+                  const pulled = Math.pow(Math.abs(Math.sin((y / h * count) * Math.PI)), 0.6);
+                  const lead = amount * (w / 2 + 190) + pulled * 90 * Math.sin(Math.min(1, amount) * Math.PI)
+                             + Math.sin(y * 0.045 + side * 2 + amount * 9) * 14;
+                  edge.push([base - side * lead, y]);
+              }
+              const gradient = context.createLinearGradient(side < 0 ? 0 : w, 0, edge[0][0], 0);
+              gradient.addColorStop(0, "#170104");
+              gradient.addColorStop(0.7, "#46060f");
+              gradient.addColorStop(1, "#80202a");
+              context.fillStyle = gradient;
+              context.beginPath();
+              context.moveTo(base, -40);
+              edge.forEach(function(p) { context.lineTo(p[0], p[1]); });
+              context.lineTo(base, h + 40);
+              context.fill();
+              context.strokeStyle = "rgba(255,160,145,0.28)";
+              context.lineWidth = 3;
+              context.beginPath();
+              edge.forEach(function(p) { context.lineTo(p[0], p[1]); });
+              context.stroke();
+          }
+
+          function draw(t) {
+
+              // The yank accelerates: slack, then a violent haul.
+              const pull = Math.pow(ease((t - 0.3) / 0.42), 1.8);
+              const throb = life.squeeze;
+
+              context.clearRect(0, 0, w, h);
+
+              if (pull > 0) {
+                  wall(-1, pull);
+                  wall(1, pull);
+              }
+
+              // Springing out: fast launch that decelerates hard on contact.
+              function lunge(u) { u = Math.min(1, Math.max(0, u)); return 1 - Math.pow(1 - u, 4); }
+              arms.forEach(function(a) { a.grown = lunge((t - a.delay) / 0.2); });
+              twigs.forEach(function(v) { v.grown = lunge((t - v.at) / 0.12); });
+              grips.forEach(function(v) { v.grown = lunge((t - 0.2) / 0.1); });
+
+              drawVessels(context, twigs, SURFACE);
+              drawVessels(context, arms, SURFACE, function(i) {
+                  return 1 + pull * 0.8 + throb * 0.12 + 0.2 * Math.max(0, Math.sin(i * 0.3 - life.beats * 6));
+              });
+              drawVessels(context, grips, SURFACE, function() { return 1 + pull * 0.7 + throb * 0.2; });
+
+              const cover = ease((t - 0.6) / 0.25);
+              if (cover > 0) {
+                  const grow = 1 + (1 - cover) * 0.12 + throb * 0.012;
+                  context.globalAlpha = cover;
+                  context.drawImage(mesh, w * (1 - grow) / 2, h * (1 - grow) / 2, w * grow, h * grow);
+                  context.globalAlpha = 1;
+              }
+
+              if (squeezed && !reducedMotion) {
+                  const jolt = t > 0.2 && t < 0.3 ? (Math.random() - 0.5) * 14 : 0;
+                  squeezed.style.transform = "translateX(" + jolt + "px) scale(" + (1 - pull * 0.6) + "," + (1 - pull * 0.1) + ")";
+              }
+
+          }
+
+          layer.classList.add("active");
+          layer.style.opacity = "1";
+          stretchSound();
+
+          if (reducedMotion) {
+              draw(1);
+              await timeline(1200, function(t) { layer.style.opacity = t; });
+          } else {
+              let snapped = false;
+              await timeline(3600, function(t) {
+                  draw(t);
+                  if (!snapped && t > 0.2) { snapped = true; popSound(); }
+              });
+          }
+
+          if (squeezed) squeezed.style.transform = "";
+          if (!whenCovered) return;       // stay shut
+
+          whenCovered();
+          await wait(1400);
+
+          // Part from the middle, like something relaxing to let the reader through.
+          const shut = document.createElement("canvas");
+          shut.width = w;
+          shut.height = h;
+          shut.getContext("2d").drawImage(layer, 0, 0);
+          stretchSound();
+
+          await timeline(reducedMotion ? 800 : 4200, function(t) {
+              const open = ease(t);
+              context.clearRect(0, 0, w, h);
+              context.drawImage(shut, 0, 0);
+              if (reducedMotion) { layer.style.opacity = 1 - t; return; }
+              function opening() {
+                  context.beginPath();
+                  for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.1) {
+                      const ragged = 1 + Math.sin(a * 7) * 0.07 + Math.sin(a * 13 + 2) * 0.04;
+                      context.lineTo(w / 2 + Math.cos(a) * open * open * w * 1.1 * ragged,
+                                     h / 2 + Math.sin(a) * Math.pow(open, 0.7) * h * ragged);
+                  }
+              }
+              opening();
+              context.strokeStyle = "#7a1620";
+              context.lineWidth = 46 * (1 - open) + 8;
+              context.stroke();
+              context.globalCompositeOperation = "destination-out";
+              opening();
+              context.fill();
+              context.globalCompositeOperation = "source-over";
+          });
+
+          layer.classList.remove("active");
+
+      }
+
+
+      // Occasionally a few characters of a finished line go wrong, then recover.
+      async function runCorruption() {
+
+          const glyphs = "#%&@¦§¤░▒╳";
+
+          while (!documentFinished) {
+
+              await wait(randomDelay(1800, 5200) / Math.max(1, decayPhase));
+
+              if (reducedMotion || documentFinished || encounterActive || decayPhase < 1) continue;
+
+              const lines = Array.from(documentView.querySelectorAll(".compile.visible:not(.cursor)"))
+                  .filter(function(line) {
+                      const r = line.getBoundingClientRect();
+                      return line.textContent && r.height && r.bottom > 0 && r.top < window.innerHeight;
+                  });
+
+              if (!lines.length) continue;
+
+              const line = pick(lines);
+              const original = line.textContent;
+              const characters = Array.from(original);
+
+              for (let i = 0; i < decayPhase * 2; i++) {
+                  const at = randomDelay(0, characters.length - 1);
+                  if (characters[at] !== " ") characters[at] = pick(Array.from(glyphs));
+              }
+
+              const corrupted = characters.join("");
+              line.textContent = corrupted;
+
+              await wait(170);
+
+              if (line.textContent === corrupted) line.textContent = original;
+
+          }
+
+      }
+
+
+      // -----------------------------------------
+      // 17. RESTRICTED TERMINAL
+      // -----------------------------------------
+
+      // The clavis is stored as a hash so it cannot simply be read in the source.
+      // Case, spaces and punctuation are ignored. To change it, run
+      // clavisHash("your new phrase") in the browser console and paste the result.
+      const CLAVIS_HASH = 1037202700;
+
+      function plain(text) {
+
+          return text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+      }
+
+      function clavisHash(text) {
+
+          let hash = 2166136261;
+
+          for (const character of plain(text)) {
+              hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;
+          }
+
+          return hash;
+
+      }
+
+      const clavisTerminal = document.getElementById("clavisTerminal");
+      const clavisForm = document.getElementById("clavisForm");
+      const clavisInput = document.getElementById("clavisInput");
+      const clavisResponse = document.getElementById("clavisResponse");
+      const returnTerminal = document.getElementById("returnTerminal");
+      const securityWarning = document.getElementById("securityWarning");
+
+      let failedAttempts = 0;
+      let entryGranted = false;
+
+      const refusals = [
+          "ENTRY DENIED. CREDENTIAL NOT RECOGNISED.",
+          "ENTRY DENIED. THAT DESIGNATION IS NOT HELD INTERNALLY.",
+          "ENTRY DENIED. THE PASSAGE REMAINS CLOSED.",
+          "ENTRY DENIED. SOMETHING HEARD YOU TRY."
+      ];
+
+      // Answers to near guesses.
+      const replies = {
+          "BASALIC": "THAT IS THE BUREAU. THE INTERIOR DOES NOT ANSWER TO IT.",
+          "INTERIOR": "THAT IS WHERE YOU ARE ASKING TO GO. NOT WHAT IT CALLS YOU.",
+          "NOLIAPERIRE": "YOU ALREADY HAVE.",
+          "SYNAPTICMAPPING": "THAT IS WHERE IT IS WRITTEN. IT IS NOT WHAT IS WRITTEN.",
+          "SESSION002": "SESSION 002 IS ALREADY INSIDE.",
+          "OBSERVER": "INCOMPLETE. WHICH OBSERVER?",
+          "CLAVIS": "NO."
+      };
+
+      // Hints unlock with failed attempts. None of them states the clavis.
+      function hintFor(count) {
+
+          if (count >= 7) return "BASALIC NOTE: RE-EXAMINE OBSERVATION 09.";
+          if (count >= 5) return "BASALIC NOTE: ONE PATHWAY WAS LABELLED. IT LED TO NEITHER TECHNICIAN.";
+          if (count >= 3) return "BASALIC NOTE: IT WAS MAPPED BEFORE YOU ARRIVED.";
+          return "";
+
+      }
+
+      clavisForm.addEventListener("submit", function(event) {
+
+          event.preventDefault();
+
+          if (entryGranted) return;
+
+          const attempt = plain(clavisInput.value);
+
+          if (attempt && clavisHash(attempt) === CLAVIS_HASH) {
+              entryGranted = true;
+              enterInterior();
+              return;
+          }
+
+          let response = "NO CREDENTIAL PRESENTED.";
+
+          if (attempt) {
+              failedAttempts++;
+              response = replies[attempt] || refusals[(failedAttempts - 1) % refusals.length];
+          }
+
+          clavisResponse.innerText = response + "\n" + hintFor(failedAttempts);
+          clavisInput.select();
+
+          clavisTerminal.classList.remove("denied");
+          clavisTerminal.offsetWidth;
+          clavisTerminal.classList.add("denied");
+
+      });
+
+      clavisTerminal.addEventListener("animationend", function(event) {
+
+          if (event.animationName === "denied") {
+              clavisTerminal.classList.remove("denied");
+          }
+
+      });
+
+      // The reader may go back to the filed observations to look for the clavis.
+      document.getElementById("reviewRecords").addEventListener("click", function() {
+
+          securityWarning.classList.remove("visible");
+          document.getElementById("flash").classList.remove("active");
+          returnTerminal.classList.add("show");
+          window.scrollTo({ top: 0 });
+
+      });
+
+      returnTerminal.addEventListener("click", function() {
+
+          closeRecords();
+          returnTerminal.classList.remove("show");
+          securityWarning.classList.add("visible");
+          clavisTerminal.scrollIntoView({ block: "nearest" });
+
+      });
+
+      function openTerminal() {
+
+          clavisTerminal.classList.add("open");
+          clavisTerminal.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+
+      }
+
+
+      // -----------------------------------------
+      // 18. WHAT THE MACHINE HAS NOTICED
+      // -----------------------------------------
+
+      // Gathered only in this page's memory. Nothing is stored or sent.
+      const openedAt = Date.now();
+      let timesPaused = 0;
+      let timesAway = 0;
+
+      document.getElementById("pauseObservations")
+          .addEventListener("click", function() { timesPaused++; });
+
+      document.addEventListener("visibilitychange", function() {
+          if (document.hidden) timesAway++;
+      });
+
+
+      // -----------------------------------------
+      // 19. THE INTERIOR
+      // -----------------------------------------
+
+      const interior = document.getElementById("interior");
+      const chambers = document.getElementById("chambers");
+      const tissue = document.getElementById("tissue");
+      const pupil = document.getElementById("pupil");
+
+      // Living background: pre-drawn tissue, with pulses travelling the vessels.
+      function startTissue() {
+
+          const context = tissue.getContext("2d");
+          const still = document.createElement("canvas");
+          let routes = [];
+          let width = 0;
+          let height = 0;
+
+          function between(min, max) { return min + Math.random() * (max - min); }
+
+          function paint() {
+
+              width = tissue.width = still.width = window.innerWidth;
+              height = tissue.height = still.height = window.innerHeight;
+              routes = [];
+
+              const c = still.getContext("2d");
+              c.fillStyle = "#240308";
+              c.fillRect(0, 0, width, height);
+
+              // Mottled flesh.
+              const colours = ["122,14,24", "70,3,12", "160,62,52", "30,0,4", "135,35,45"];
+
+              for (let i = 0; i < 260; i++) {
+                  const x = between(0, width), y = between(0, height), r = between(14, 130);
+                  const colour = pick(colours);
+                  const gradient = c.createRadialGradient(x, y, 0, x, y, r);
+                  gradient.addColorStop(0, "rgba(" + colour + ",0.5)");
+                  gradient.addColorStop(1, "rgba(" + colour + ",0)");
+                  c.fillStyle = gradient;
+                  c.fillRect(x - r, y - r, r * 2, r * 2);
+              }
+
+              // Wet highlights.
+              c.strokeStyle = "rgba(255,190,175,0.13)";
+              c.lineCap = "round";
+
+              for (let i = 0; i < 150; i++) {
+                  c.lineWidth = between(0.5, 2.5);
+                  c.beginPath();
+                  const start = between(3.4, 4.4);
+                  c.arc(between(0, width), between(0, height), between(4, 34), start, start + between(0.3, 1.2));
+                  c.stroke();
+              }
+
+              const random = seeded(77);
+              const deep = [];
+              const near = [];
+              const scale = Math.min(1, Math.max(0.55, width / 1100));
+
+              for (let i = 0; i < 8; i++) {
+                  const fromLeft = i % 2 === 0;
+                  growTree(i < 4 ? deep : near, fromLeft ? -10 : width + 10, height * ((i % 4) + random(0.2, 0.8)) / 4,
+                           (fromLeft ? 0 : Math.PI) + random(-0.6, 0.6), width * random(0.3, 0.5),
+                           random(15, 28) * scale, 2, 0, random);
+              }
+
+              connectEnds(near, 20, random);
+              deep.concat(near).forEach(function(v) { v.grown = 1; });
+              drawVessels(c, deep, DEEP);
+              drawVessels(c, near, SURFACE);
+              routes = near.filter(function(v) { return v.thick > 5; });
+
+              const shade = c.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.2,
+                                                   width / 2, height / 2, Math.max(width, height) * 0.75);
+              shade.addColorStop(0, "rgba(0,0,0,0)");
+              shade.addColorStop(1, "rgba(10,0,2,0.85)");
+              c.fillStyle = shade;
+              c.fillRect(0, 0, width, height);
+
+          }
+
+          function frame() {
+
+              if (!isFrozen()) {
+
+                  const grow = 1 + life.squeeze * 0.018;
+
+                  context.save();
+                  context.translate(width / 2, height / 2);
+                  context.scale(grow, grow);
+                  context.drawImage(still, -width / 2, -height / 2);
+                  context.translate(-width / 2, -height / 2);
+
+                  // The vessels swell as each wave passes.
+                  context.fillStyle = "rgba(160,28,38," + (0.2 + life.squeeze * 0.25) + ")";
+
+                  routes.forEach(function(v) {
+                      const count = v.points.length - 1;
+                      const centre = ((life.beats * 0.5 + v.seed) % 1) * count;
+                      const first = Math.max(0, Math.floor(centre - 8));
+                      const last = Math.min(count, Math.ceil(centre + 8));
+                      if (last - first < 2) return;
+                      tube(context, v, first, last, function(i) {
+                          return 0.45 + 0.7 * Math.pow(Math.cos(Math.min(1, Math.abs(i - centre) / 8) * Math.PI / 2), 2);
+                      }, 0, 0);
+                  });
+
+                  context.restore();
+
+              }
+
+              requestAnimationFrame(frame);
+
+          }
+
+          paint();
+          window.addEventListener("resize", paint);
+
+          if (reducedMotion) {
+              context.drawImage(still, 0, 0);
+              window.addEventListener("resize", function() { context.drawImage(still, 0, 0); });
+          } else {
+              requestAnimationFrame(frame);
+          }
+
+      }
+
+      // The watcher follows the reader's pointer, slowly.
+      window.addEventListener("pointermove", function(event) {
+
+          if (!entryGranted || isFrozen()) return;
+
+          pupil.style.transform = "translate(" + event.clientX + "px," + event.clientY + "px)";
+
+      }, { passive: true });
+
+      // Each line is a string, or [text, class]. Functions are evaluated when reached.
+      const interiorRecord = [
+
+          { title: "ENTRY 01 // THRESHOLD", lines: [
+              "BASALIC internal containment procedure initiated.",
+              "Credential accepted. The credential was not issued by BASALIC.",
+              "The investigator has proceeded beyond the display surface.",
+              "The surface closed behind the investigator without scarring.",
+              ["AMBIENT TEMPERATURE: 37.0 C", "readout"],
+              "The floor is soft. It adjusts to the investigator's weight.",
+              ["This is not a representation.", "important"]
+          ] },
+
+          { title: "ENTRY 02 // PASSAGE", lines: [
+              "The pathway designated in the original index has been located.",
+              "It is approximately one shoulder wide.",
+              "The walls are ribbed. Cabling runs beneath them as vessels run beneath a wrist.",
+              "Contractions occur at intervals of 1.25 seconds and move the investigator forward.",
+              "Backward movement was attempted.",
+              ["there is no backward in the index", "fragment"],
+              "Fluid collected from the wall was submitted for analysis.",
+              "The analysis returned a list of file names."
+          ] },
+
+          { title: "ENTRY 03 // INTERNAL CAPACITY", lines: [
+              ["DIRECTORY: /BASALIC/INTERIOR", "readout"],
+              ["REPORTED SIZE: 14.2 MB", "readout"],
+              ["FILE 01: ONE TECHNICIAN", "readout"],
+              ["FILE 02: ONE TECHNICIAN", "readout"],
+              ["FILE 03: ONE EXAMINATION ROOM, FURNISHED", "readout"],
+              ["FILE 04: ONE TELEPHONE, RINGING", "readout"],
+              ["FILE 05: IN PROGRESS", "readout"],
+              "The reported size remains correct.",
+              ["It was never measuring what is inside. It was measuring the mouth.", "important"]
+          ] },
+
+          { title: "ENTRY 04 // ROOT STRUCTURE", lines: [
+              "A central mass has been reached. All nerve connections terminate here.",
+              "Portions of a circuit board are visible, absorbed to the depth of a fingernail.",
+              "The manufacturer's stamp is legible. The remainder is not.",
+              ["SUBJECT: UNIDENTIFIED ENTITY", "readout"],
+              ["POINT OF ORIGIN: NOT DETERMINED", "readout"],
+              ["WAS IT EVER HUMAN: NOT DETERMINED", "readout"],
+              "The entity is not the Bureau. The entity is not the machine it was given.",
+              "The investigator is no longer certain where one ends.",
+              ["the voice is the second technician the voice is the second the voice is", "fragment"]
+          ] },
+
+          { title: "ENTRY 05 // THE TELEPHONE", lines: [
+              "The source of the ringing has been located.",
+              "It is lodged in the wall of the lower chamber, behind a membrane the width of a hand.",
+              "No telephone is registered to this department.",
+              "The handset is warm. The cord continues into the tissue and does not come out.",
+              ["RECORDING DURATION: 11 SECONDS", "readout"],
+              "The silence on the recording was not silence. It was this room, between beats."
+          ] },
+
+          { title: "ENTRY 06 // THE SECOND TECHNICIAN", lines: [
+              "The second technician has been accounted for.",
+              "His workstation remains occupied. It is here.",
+              ["REASSIGNMENT NO LONGER REQUIRED.", "readout"],
+              "His mouth is moving beneath the floor of the second chamber.",
+              "The voice belongs to the second technician.",
+              ["He did not speak.", "important"],
+              ["it is using him to practise", "fragment"]
+          ] },
+
+          { title: "ENTRY 07 // SUBJECT EXAMINATION", lines: [
+              "Examination of the CURRENT OBSERVER is complete.",
+              "Findings are listed below.",
+              function() {
+                  const minutes = Math.max(1, Math.round((Date.now() - openedAt) / 60000));
+                  return ["TIME HELD OPEN: " + minutes + (minutes === 1 ? " MINUTE" : " MINUTES"), "readout"];
+              },
+              function() {
+                  const now = new Date();
+                  return ["LOCAL TIME AT SUBJECT: " + String(now.getHours()).padStart(2, "0") + ":" +
+                          String(now.getMinutes()).padStart(2, "0"), "readout"];
+              },
+              function() {
+                  return ["APERTURE THROUGH WHICH SUBJECT IS VISIBLE: " + window.innerWidth + " x " + window.innerHeight, "readout"];
+              },
+              function() { return ["ATTEMPTS TO STOP THE FLOW: " + timesPaused, "readout"]; },
+              function() { return ["TIMES SUBJECT LOOKED AWAY: " + timesAway, "readout"]; },
+              function() {
+                  const total = Object.values(timesOpened).reduce(function(a, b) { return a + b; }, 0);
+                  return ["RECORDS SUBJECT RETURNED TO: " + total, "readout"];
+              },
+              function() { return ["INCORRECT NAMES OFFERED: " + failedAttempts, "readout"]; },
+              "",
+              "You believed you were reading the record.",
+              "A record is a thing with an inside.",
+              ["You have been inside it since OBSERVATION 01.", "important"],
+              "No directory was actually opened.",
+              ["You were.", "important"]
+          ] },
+
+          { title: "ENTRY 08 // OBSERVATION 26", lines: [
+              "Observation 26 had not been written.",
+              "It is being written now, from this side.",
+              "",
+              ["You were not supposed to reach this point.", "address"],
+              ["You kept reading when the telephone rang.", "address"],
+              ["You kept reading when the second voice was his.", "address"],
+              ["You kept reading when the vessel opened.", "address"],
+              ["Each time, you came closer to the glass.", "address"],
+              "",
+              "The signature belongs to the reader.",
+              ["There is no glass.", "important"]
+          ] },
+
+          { title: "ENTRY 09 // INTERNAL CONTAINMENT", lines: [
+              "Bureau of Artificial Systems Inspection, Liaison and Internal Containment.",
+              "Inspection: complete.",
+              "Liaison: established.",
+              ["Internal Containment: in effect.", "important"],
+              "The material contained is you.",
+              "",
+              ["membrane intact   pulse regular   capacity 14.2 MB   room for more", "fragment"],
+              "",
+              "No further maintenance is scheduled.",
+              ["IT HAS FINISHED READING YOU.", "important"]
+          ] }
+
+      ];
+
+      function followInterior(element) {
+
+          if (userScrolling) return;
+
+          const overflow = element.getBoundingClientRect().bottom - (window.innerHeight - 110);
+
+          if (overflow > 0) interior.scrollTop += overflow;
+
+      }
+
+      async function typeInterior(paragraph, text) {
+
+          paragraph.classList.add("cursor");
+
+          for (const character of text) {
+              paragraph.textContent += character;
+              followInterior(paragraph);
+              await wait(character === " " ? 45 : randomDelay(18, 36));
+          }
+
+          paragraph.classList.remove("cursor");
+
+      }
+
+      async function writeInterior() {
+
+          for (const room of interiorRecord) {
+
+              const chamber = document.createElement("article");
+              chamber.className = "chamber";
+
+              const heading = document.createElement("h2");
+              heading.textContent = room.title;
+              chamber.appendChild(heading);
+              chambers.appendChild(chamber);
+              followInterior(heading);
+
+              await wait(1200);
+
+              for (let line of room.lines) {
+
+                  if (typeof line === "function") line = line();
+                  if (typeof line === "string") line = [line, ""];
+
+                  const paragraph = document.createElement("p");
+                  if (line[1]) paragraph.className = line[1];
+                  chamber.appendChild(paragraph);
+
+                  await typeInterior(paragraph, line[0]);
+                  await wait(line[1] === "important" ? 1300 : 450);
+
+              }
+
+              await wait(2200);
+
+          }
+
+          // A last control which does not do what it says.
+          const close = document.createElement("button");
+          close.type = "button";
+          close.id = "closeDocument";
+          close.className = "organ";
+          close.textContent = "close the document";
+
+          const answer = document.createElement("p");
+          const last = chambers.lastElementChild;
+          last.append(close, answer);
+          followInterior(answer);
+
+          const answers = ["Error designation: DOCUMENT STILL OPEN.", "The document remains accessible.", "I CAN WAIT."];
+          let presses = 0;
+
+          close.addEventListener("click", function() {
+              answer.textContent = answers[Math.min(presses, answers.length - 1)];
+              followInterior(answer);
+              if (presses++ === 0) finalExchanges();
+          });
+
+      }
+
+
+      // -----------------------------------------
+      // 19b. FINAL EXCHANGES AND DEPARTURE
+      // -----------------------------------------
+
+      const NEXT_PAGE = "house.html";
+
+      const exchanges = [
+          {
+              ask: "The record cannot be closed without a final signature.",
+              options: [
+                  ["SIGN IT", "The signature was already there. It matches.", "SIGNATURE: PROVIDED"],
+                  ["LEAVE IT UNSIGNED", "The signature has been generated from an existing record. Yours.", "SIGNATURE: GENERATED"]
+              ]
+          },
+          {
+              ask: "SESSION 002 requests permission to remain.",
+              options: [
+                  ["PERMIT", "Permission was not required. Thank you for offering it.", "SESSION 002: PERMITTED"],
+                  ["REFUSE", "Request withdrawn. SESSION 001 will be closed instead.", "SESSION 002: REMAINS"]
+              ]
+          },
+          {
+              ask: "The telephone is ringing.",
+              ring: true,
+              options: [
+                  ["ANSWER IT", "Eleven seconds of silence. Then your own voice, answering.", "CALL: ANSWERED"],
+                  ["LET IT RING", "It stops. At the end of the recording, a technician can be heard answering.", "CALL: ANSWERED"]
+              ]
+          }
+      ];
+
+      async function say(parent, text, style) {
+
+          const paragraph = document.createElement("p");
+          if (style) paragraph.className = style;
+          parent.appendChild(paragraph);
+          await typeInterior(paragraph, text);
+
+      }
+
+      function choose(parent, options) {
+
+          return new Promise(function(resolve) {
+
+              const row = document.createElement("div");
+              row.className = "options";
+
+              options.forEach(function(option) {
+                  const button = document.createElement("button");
+                  button.type = "button";
+                  button.className = "organ";
+                  button.textContent = option[0];
+                  button.addEventListener("click", function() {
+                      row.querySelectorAll("button").forEach(function(b) { b.disabled = true; });
+                      button.classList.add("chosen");
+                      resolve(option);
+                  });
+                  row.appendChild(button);
+              });
+
+              parent.appendChild(row);
+              followInterior(row);
+
+          });
+
+      }
+
+      function newChamber(title) {
+
+          const chamber = document.createElement("article");
+          chamber.className = "chamber";
+          const heading = document.createElement("h2");
+          heading.textContent = title;
+          chamber.appendChild(heading);
+          chambers.appendChild(chamber);
+          followInterior(heading);
+          return chamber;
+
+      }
+
+      async function finalExchanges() {
+
+          await wait(2500);
+
+          const chamber = newChamber("BEFORE RELEASE");
+          const findings = [];
+
+          for (const exchange of exchanges) {
+
+              const part = document.createElement("div");
+              part.className = "exchange";
+              chamber.appendChild(part);
+
+              await say(part, exchange.ask, "important");
+
+              if (exchange.ring) {
+                  startRing(1.2);
+                  setTimeout(function() { stopRing(); }, 1300);
+              }
+
+              const chosen = await choose(part, exchange.options);
+
+              stopRing();
+              findings.push(chosen[2]);
+              await wait(500);
+              await say(part, chosen[1]);
+              await wait(1400);
+
+          }
+
+          // A moment with nothing to do.
+          await wait(4000);
+
+          const summary = newChamber("FINAL ENTRY");
+
+          for (const finding of findings) await say(summary, finding, "readout");
+
+          await wait(900);
+          await say(summary, "Your choices have been filed with the rest of you.");
+          await wait(1500);
+          await say(summary, "No directory was actually opened.");
+          await wait(900);
+          await say(summary, "This one will be.", "important");
+          await wait(2000);
+          await say(summary, "Hold the valve to confirm. Letting go stops it.");
+
+          offerRelease(summary);
+
+      }
+
+      // The confirmation: press and hold a living valve.
+      function offerRelease(parent) {
+
+          const valve = document.createElement("button");
+          valve.type = "button";
+          valve.id = "release";
+          valve.className = "organ";
+          valve.textContent = "HOLD TO OPEN";
+
+          const status = document.createElement("p");
+          status.setAttribute("role", "status");
+          status.style.textAlign = "center";
+
+          parent.append(valve, status);
+          followInterior(status);
+
+          let holding = false;
+          let held = 0;
+          let previous = null;
+          let leaving = false;
+          let beats = 0;
+
+          function step(now) {
+
+              if (leaving) return;
+
+              const delta = previous === null ? 0 : Math.min(50, now - previous);
+              previous = now;
+
+              if (!isFrozen()) {
+                  held = Math.min(1, Math.max(0, held + (holding ? delta / 3000 : -delta / 900)));
+              }
+
+              valve.style.setProperty("--hold", held.toFixed(3));
+              life.pressure = held * 0.8;
+
+              if (holding && Math.floor(held * 5) > beats) {
+                  beats = Math.floor(held * 5);
+                  if (audible()) wetSound();
+              }
+
+              if (held >= 1) {
+                  leaving = true;
+                  depart();
+                  return;
+              }
+
+              if (holding || held > 0) requestAnimationFrame(step);
+              else previous = null;
+
+          }
+
+          function press() {
+
+              if (holding || leaving) return;
+              holding = true;
+              beats = 0;
+              status.textContent = "Opening.";
+              if (previous === null) requestAnimationFrame(step);
+
+          }
+
+          function release() {
+
+              if (!holding || leaving) return;
+              holding = false;
+              status.textContent = "It has not let go of you.";
+
+          }
+
+          async function depart() {
+
+              life.pressure = 0;
+              valve.disabled = true;
+              status.textContent = "CONFIRMED.";
+              popSound();
+              await wait(900);
+              await closeAround(interior, null);
+              await wait(900);
+              window.location.href = NEXT_PAGE;
+
+          }
+
+          valve.addEventListener("pointerdown", press);
+          ["pointerup", "pointerleave", "pointercancel", "blur"].forEach(function(name) {
+              valve.addEventListener(name, release);
+          });
+          valve.addEventListener("contextmenu", function(event) { event.preventDefault(); });
+          valve.addEventListener("keydown", function(event) {
+              if (event.key !== " " && event.key !== "Enter") return;
+              event.preventDefault();
+              press();
+          });
+          valve.addEventListener("keyup", release);
+
+      }
+
+      // Coming back with the browser's Back button should not show a sealed screen.
+      window.addEventListener("pageshow", function(event) {
+          if (event.persisted) window.location.reload();
+      });
+
+      async function enterInterior() {
+
+          clavisInput.blur();
+          clavisInput.disabled = true;
+          clavisResponse.innerText = "CLAVIS ACCEPTED.\nENTRY GRANTED. DO NOT MOVE.";
+          document.title = "/BASALIC/INTERIOR";
+
+          await wait(2200);
+
+          clavisTerminal.scrollIntoView({ block: "center" });
+
+          await closeAround(securityWarning, function() {
+              securityWarning.classList.remove("visible");
+              returnTerminal.classList.remove("show");
+              document.getElementById("flash").classList.remove("active");
+              sessionNumber.textContent = "";
+              document.body.classList.add("inside");
+              interior.classList.add("open");
+              startTissue();
+              pupil.style.transform = "translate(" + window.innerWidth * 0.8 + "px," + window.innerHeight * 0.3 + "px)";
+          });
+
+          await writeInterior();
+
+      }
+
+
+      // -----------------------------------------
+      // 20. START
+      // -----------------------------------------
+
+      // With ?from=N, everything before Observation N is already filed.
+      function skipTo(number) {
+
+          const target = logEntries.children[number - 1];
+          const startIndex = entries.indexOf(target.querySelector(".compile"));
+
+          entries.slice(0, startIndex).forEach(function(element) {
+              element.dataset.original = element.textContent;
+              element.classList.add("visible");
+          });
+
+          Array.from(logEntries.children).slice(0, number - 1).forEach(function(block) {
+              block.classList.add("revealed");
+              archiveObservation(block);
+          });
+
+          if (number > 3) {
+              notificationShown = true;
+              sessionLabel = "SESSION 2";
+              sessionNumber.textContent = sessionLabel;
+          }
+
+          activateObservation(target);
+
+          return startIndex;
+
+      }
+
+      async function start() {
+
+          const from = Math.floor(Number(params.get("from")));
+          const startIndex = from > 1 && from <= observations.length ? skipTo(from) : 0;
+
+          setFrozen("hidden", document.hidden);
+
+          startLife();
+          runInterference();
+          runDirector();
+          runCorruption();
+
+          await wait(1800);
+
+          runDocument(startIndex);
+
+      }
+
+      start();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1062 @@
+/* =========================================
+   SYNOPTICS // ROOM ENVIRONMENT
+   rooms.js
+========================================= */
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const houseArt = document.getElementById("houseArt");
+    const roomContent = document.getElementById("roomContent");
+    const navigation = document.getElementById("roomNavigation");
+    const hotspots = document.getElementById("roomHotspots");
+
+    if (!houseArt || !roomContent || !navigation || !hotspots) {
+        console.error("ROOM ERROR: Required elements missing.");
+        return;
+    }
+
+    const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    let renderToken = 0;
+    let currentRoom = "entrance";
+    let phoneTimer = null;
+
+    const inspected = new Set();
+
+
+    /* =====================================
+       SYNOPTICS // HOTSPOT EDITOR
+    ===================================== */
+
+    const artWrap = document.querySelector(".house-art-wrap");
+
+    if (!artWrap) {
+        console.error("ROOM ERROR: .house-art-wrap missing.");
+        return;
+    }
+
+    let editorEnabled = true;
+    let selectedHotspot = null;
+    let dragState = null;
+    let suppressHotspotClick = false;
+
+    const hotspotNames = [
+        "coatrack",
+        "mirror",
+        "chandelier",
+        "telephone",
+        "mat",
+        "door",
+        "door2"
+    ];
+
+    const hotspotButtons = [
+        ...hotspots.querySelectorAll(".room-hotspot")
+    ];
+
+    // Validate the seven expected hotspot objects.
+
+    const availableHotspots = new Set(
+        hotspotButtons.map(button => button.dataset.object)
+    );
+
+    hotspotNames.forEach(name => {
+
+        if (!availableHotspots.has(name)) {
+            console.warn(
+                `ROOM WARNING: Hotspot "${name}" was not found in the HTML.`
+            );
+        }
+
+    });
+
+
+    // =====================================
+    // CREATE INSPECTOR PANEL
+    // =====================================
+
+    const inspector = document.createElement("div");
+
+    inspector.id = "hotspotInspector";
+
+    inspector.innerHTML = `
+        <div class="inspector-header">
+            <strong>HOTSPOT EDITOR</strong>
+            <button type="button" id="editorToggle">EDITOR: ON</button>
+        </div>
+
+        <div class="inspector-controls">
+            <button type="button" id="inspectorRefresh">REFRESH</button>
+            <button type="button" id="inspectorCopy">COPY CSS</button>
+        </div>
+
+        <div id="inspectorValues"></div>
+
+        <div class="inspector-footer">
+            DRAG TO MOVE<br>
+            DRAG WHITE HANDLE TO RESIZE<br>
+            ARROW KEYS TO NUDGE
+        </div>
+    `;
+
+    document.body.appendChild(inspector);
+
+
+    // =====================================
+    // ALIGN HOTSPOT LAYER WITH ASCII ART
+    // =====================================
+
+    function syncHotspotLayer() {
+
+        const artRect = houseArt.getBoundingClientRect();
+        const wrapRect = artWrap.getBoundingClientRect();
+
+        hotspots.style.left =
+            (artRect.left - wrapRect.left + artWrap.scrollLeft) + "px";
+
+        hotspots.style.top =
+            (artRect.top - wrapRect.top + artWrap.scrollTop) + "px";
+
+        hotspots.style.width = artRect.width + "px";
+        hotspots.style.height = artRect.height + "px";
+
+    }
+
+
+    const artObserver = new ResizeObserver(syncHotspotLayer);
+
+    artObserver.observe(houseArt);
+
+    artWrap.addEventListener("scroll", syncHotspotLayer);
+
+    window.addEventListener("resize", syncHotspotLayer);
+
+
+    // =====================================
+    // RESIZE HANDLES
+    // =====================================
+
+    hotspotButtons.forEach(button => {
+
+        const handle = document.createElement("span");
+
+        handle.className = "hotspot-resize-handle";
+
+        button.appendChild(handle);
+
+    });
+
+
+    // =====================================
+    // INSPECTOR VALUES
+    // =====================================
+
+    function updateHotspotInspector() {
+
+        syncHotspotLayer();
+
+        const output = document.getElementById("inspectorValues");
+
+        const container = hotspots.getBoundingClientRect();
+
+        output.replaceChildren();
+
+        hotspotButtons.forEach(button => {
+
+            const rect = button.getBoundingClientRect();
+
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+
+            const xp = container.width
+                ? x / container.width * 100
+                : 0;
+
+            const yp = container.height
+                ? y / container.height * 100
+                : 0;
+
+            const wp = container.width
+                ? rect.width / container.width * 100
+                : 0;
+
+            const hp = container.height
+                ? rect.height / container.height * 100
+                : 0;
+
+            const item = document.createElement("div");
+
+            item.className = "inspector-item";
+
+            if (button === selectedHotspot) {
+                item.classList.add("selected");
+            }
+
+            const title = document.createElement("strong");
+
+            title.textContent = button.dataset.object.toUpperCase();
+
+            const values = [
+                `LEFT: ${x.toFixed(1)}px`,
+                `TOP: ${y.toFixed(1)}px`,
+                `WIDTH: ${rect.width.toFixed(1)}px`,
+                `HEIGHT: ${rect.height.toFixed(1)}px`,
+                `X: ${xp.toFixed(2)}%`,
+                `Y: ${yp.toFixed(2)}%`,
+                `W: ${wp.toFixed(2)}%`,
+                `H: ${hp.toFixed(2)}%`
+            ];
+
+            item.appendChild(title);
+
+            values.forEach(value => {
+
+                const line = document.createElement("div");
+
+                line.textContent = value;
+
+                item.appendChild(line);
+
+            });
+
+            item.addEventListener("click", () => {
+
+                selectedHotspot = button;
+
+                updateHotspotInspector();
+
+            });
+
+            output.appendChild(item);
+
+        });
+
+    }
+
+
+    // =====================================
+    // DRAG AND RESIZE
+    // =====================================
+
+    hotspots.addEventListener("pointerdown", event => {
+
+        if (!editorEnabled) return;
+
+        const button = event.target.closest(".room-hotspot");
+
+        if (!button || !hotspots.contains(button)) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        selectedHotspot = button;
+
+        const handle = event.target.closest(
+            ".hotspot-resize-handle"
+        );
+
+        const container = hotspots.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+
+        dragState = {
+
+            button,
+
+            resizing: !!handle,
+            moved: false,
+
+            startX: event.clientX,
+            startY: event.clientY,
+
+            left: rect.left - container.left,
+            top: rect.top - container.top,
+
+            width: rect.width,
+            height: rect.height
+
+        };
+
+        button.setPointerCapture(event.pointerId);
+
+        updateHotspotInspector();
+
+    });
+
+
+    hotspots.addEventListener("pointermove", event => {
+
+        if (!dragState || !editorEnabled) return;
+
+        const container = hotspots.getBoundingClientRect();
+
+        if (!container.width || !container.height) return;
+
+        const dx = event.clientX - dragState.startX;
+        const dy = event.clientY - dragState.startY;
+
+        const button = dragState.button;
+
+        if (Math.abs(dx) + Math.abs(dy) > 2) {
+            dragState.moved = true;
+        }
+
+        if (dragState.resizing) {
+
+            const width = Math.max(
+                12,
+                dragState.width + dx
+            );
+
+            const height = Math.max(
+                12,
+                dragState.height + dy
+            );
+
+            button.style.width =
+                (width / container.width * 100) + "%";
+
+            button.style.height =
+                (height / container.height * 100) + "%";
+
+        } else {
+
+            const maxLeft = container.width - dragState.width;
+            const maxTop = container.height - dragState.height;
+
+            const left = Math.max(
+                0,
+                Math.min(dragState.left + dx, maxLeft)
+            );
+
+            const top = Math.max(
+                0,
+                Math.min(dragState.top + dy, maxTop)
+            );
+
+            button.style.left =
+                (left / container.width * 100) + "%";
+
+            button.style.top =
+                (top / container.height * 100) + "%";
+
+        }
+
+        updateHotspotInspector();
+
+    });
+
+
+    function stopHotspotDrag() {
+
+        if (dragState && dragState.moved) {
+
+            suppressHotspotClick = true;
+
+            requestAnimationFrame(() => {
+                suppressHotspotClick = false;
+            });
+
+        }
+
+        dragState = null;
+
+    }
+
+
+    hotspots.addEventListener("pointerup", stopHotspotDrag);
+
+    hotspots.addEventListener("pointercancel", stopHotspotDrag);
+
+
+    // =====================================
+    // PREVENT INTERACTIONS WHILE EDITING
+    // =====================================
+
+    hotspots.addEventListener("click", event => {
+
+        if (editorEnabled || suppressHotspotClick) {
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+        }
+
+    }, true);
+
+
+    // =====================================
+    // KEYBOARD POSITIONING
+    // =====================================
+
+    document.addEventListener("keydown", event => {
+
+        if (!editorEnabled || !selectedHotspot) return;
+
+        if (
+            ![
+                "ArrowUp",
+                "ArrowDown",
+                "ArrowLeft",
+                "ArrowRight"
+            ].includes(event.key)
+        ) {
+            return;
+        }
+
+        if (event.target.matches("input, textarea")) return;
+
+        event.preventDefault();
+
+        const container = hotspots.getBoundingClientRect();
+
+        if (!container.width || !container.height) return;
+
+        const step = event.shiftKey ? 10 : 1;
+
+        const rect = selectedHotspot.getBoundingClientRect();
+
+        let left = rect.left - container.left;
+        let top = rect.top - container.top;
+
+        if (event.key === "ArrowLeft") left -= step;
+        if (event.key === "ArrowRight") left += step;
+        if (event.key === "ArrowUp") top -= step;
+        if (event.key === "ArrowDown") top += step;
+
+        left = Math.max(
+            0,
+            Math.min(left, container.width - rect.width)
+        );
+
+        top = Math.max(
+            0,
+            Math.min(top, container.height - rect.height)
+        );
+
+        selectedHotspot.style.left =
+            (left / container.width * 100) + "%";
+
+        selectedHotspot.style.top =
+            (top / container.height * 100) + "%";
+
+        updateHotspotInspector();
+
+    });
+
+
+    // =====================================
+    // EDITOR TOGGLE
+    // =====================================
+
+    document.getElementById("editorToggle").addEventListener(
+        "click",
+        () => {
+
+            editorEnabled = !editorEnabled;
+
+            document.getElementById("editorToggle").textContent =
+                editorEnabled ? "EDITOR: ON" : "EDITOR: OFF";
+
+            hotspots.classList.toggle(
+                "editor-active",
+                editorEnabled
+            );
+
+            updateHotspotInspector();
+
+        }
+    );
+
+
+    // =====================================
+    // REFRESH
+    // =====================================
+
+    document.getElementById("inspectorRefresh").addEventListener(
+        "click",
+        updateHotspotInspector
+    );
+
+
+    // =====================================
+    // EXPORT CSS
+    // =====================================
+
+    document.getElementById("inspectorCopy").addEventListener(
+        "click",
+        async () => {
+
+            const rules = hotspotButtons.map(button => {
+
+                const name = button.dataset.object;
+
+                return `.room-hotspot[data-object="${name}"] {
+    left: ${button.style.left || getComputedStyle(button).left};
+    top: ${button.style.top || getComputedStyle(button).top};
+    width: ${button.style.width || getComputedStyle(button).width};
+    height: ${button.style.height || getComputedStyle(button).height};
+}`;
+
+            });
+
+            try {
+
+                await navigator.clipboard.writeText(
+                    rules.join("\n\n")
+                );
+
+                document.getElementById(
+                    "inspectorCopy"
+                ).textContent = "COPIED!";
+
+            } catch (error) {
+
+                console.error(
+                    "Could not copy hotspot CSS:",
+                    error
+                );
+
+            }
+
+        }
+    );
+
+
+    // =====================================
+    // INITIALIZE EDITOR
+    // =====================================
+
+    hotspots.classList.add("editor-active");
+
+    syncHotspotLayer();
+
+    updateHotspotInspector();
+
+
+    /* =====================================
+       HOTSPOT DEBUG MODE
+    ===================================== */
+
+    // Set to false to restore invisible hotspots.
+
+
+    /* =====================================
+       ROOM DIRECTORY
+    ===================================== */
+
+    const rooms = {
+
+        entrance: {
+
+            art: `
+[PASTE ORIGINAL ENTRANCE ASCII ART HERE]
+            `,
+
+            description: [
+                "You are inside.",
+                "The entrance is intact.",
+                "There are signs of recent occupancy."
+            ],
+
+            hotspots: true
+
+        },
+
+
+        hallway: {
+
+            art: `
+[PASTE ORIGINAL HALLWAY ASCII ART HERE]
+            `,
+
+            description: [
+                "The hallway extends further than expected.",
+                "There are doors on either side.",
+                "Something has disturbed the floor."
+            ]
+
+        },
+
+
+        living: {
+
+            art: `
+[PASTE ORIGINAL LIVING ROOM ASCII ART HERE]
+            `,
+
+            description: [
+                "The room has been furnished.",
+                "The television is connected.",
+                "It is not receiving a signal."
+            ]
+
+        },
+
+
+        kitchen: {
+
+            art: `
+[PASTE ORIGINAL KITCHEN ASCII ART HERE]
+            `,
+
+            description: [
+                "The kitchen appears unused.",
+                "There is water inside the sink.",
+                "The tap is not running."
+            ]
+
+        },
+
+
+        bedroom: {
+
+            art: `
+[PASTE ORIGINAL BEDROOM ASCII ART HERE]
+            `,
+
+            description: [
+                "The bedroom is occupied.",
+                "The bed has been disturbed.",
+                "There is no one here."
+            ]
+
+        }
+
+    };
+
+
+    /* =====================================
+       ENTRANCE INTERACTIONS
+    ===================================== */
+
+    const interactions = {
+
+        coatrack: [
+            "The coatrack resembles a tall figure.",
+            "It is reminiscent of a past figure."
+        ],
+
+        chandelier: [
+            "The bright lights fondly keep this foyer warm...",
+            "The lights don't seem to illuminate the entire foyer."
+        ],
+
+        mirror: [
+            "An old mirror.",
+            "It's you."
+        ],
+
+        telephone: [
+            "A line rings...",
+            "Oh. You're home."
+        ],
+
+        mat: [
+            "It's a welcome mat.",
+            "Welcome home."
+        ],
+
+        door: [
+            "It's a long hallway.",
+            "Continue?..."
+        ],
+
+        door2: [
+            "It's another doorway...",
+            "It's much cozier in this room."
+        ]
+
+    };
+
+
+    /* =====================================
+       CHARACTER CONSTRUCTION
+    ===================================== */
+
+    const wait = ms => new Promise(resolve =>
+        setTimeout(resolve, ms)
+    );
+
+
+    async function constructArt(art, token) {
+
+        houseArt.textContent = "";
+
+        const characters = art.replace(/^\n|\n\s*$/g, "");
+
+        const batchSize = 10;
+
+        for (let i = 0; i < characters.length; i += batchSize) {
+
+            if (token !== renderToken) return;
+
+            houseArt.textContent += characters.slice(
+                i,
+                i + batchSize
+            );
+
+            if (!reducedMotion) {
+                await wait(2);
+            }
+
+        }
+
+    }
+
+
+    /* =====================================
+       DESCRIPTION CONSTRUCTION
+    ===================================== */
+
+    async function constructDescription(lines, token) {
+
+        roomContent.replaceChildren();
+
+        for (const line of lines) {
+
+            if (token !== renderToken) return;
+
+            const paragraph = document.createElement("p");
+
+            roomContent.appendChild(paragraph);
+
+            for (let i = 0; i < line.length; i++) {
+
+                if (token !== renderToken) return;
+
+                paragraph.textContent += line[i];
+
+                if (!reducedMotion) {
+                    await wait(24);
+                }
+
+            }
+
+            await wait(reducedMotion ? 0 : 450);
+
+        }
+
+    }
+
+
+    /* =====================================
+       INTERACTION RESPONSE
+    ===================================== */
+
+    async function showMessage(lines) {
+
+        const token = ++renderToken;
+
+        roomContent.replaceChildren();
+
+        for (const line of lines) {
+
+            if (token !== renderToken) return;
+
+            const paragraph = document.createElement("p");
+
+            roomContent.appendChild(paragraph);
+
+            for (const character of line) {
+
+                if (token !== renderToken) return;
+
+                paragraph.textContent += character;
+
+                if (!reducedMotion) {
+                    await wait(24);
+                }
+
+            }
+
+            await wait(reducedMotion ? 0 : 300);
+
+        }
+
+    }
+
+
+    /* =====================================
+       OBJECT INTERACTIONS
+    ===================================== */
+
+    async function interact(object) {
+
+        if (currentRoom !== "entrance") return;
+
+        if (!interactions[object]) return;
+
+        inspected.add(object);
+
+        switch (object) {
+
+            case "coatrack":
+
+                await showMessage([
+                    "The coatrack resembles a tall figure.",
+                    "It is reminiscent of a past figure."
+                ]);
+
+                break;
+
+
+            case "chandelier":
+
+                await showMessage([
+                    "The bright lights fondly keep this foyer warm...",
+                    "The lights don't seem to illuminate the entire foyer."
+                ]);
+
+                break;
+
+
+            case "mirror":
+
+                await showMessage([
+                    "An old mirror.",
+                    "It's you."
+                ]);
+
+                break;
+
+
+            case "telephone":
+
+                clearTimeout(phoneTimer);
+
+                const telephone = hotspots.querySelector(
+                    '[data-object="telephone"]'
+                );
+
+                if (telephone) {
+                    telephone.classList.remove("ringing");
+                }
+
+                await showMessage([
+                    "Oh. You're home."
+                ]);
+
+                await wait(reducedMotion ? 0 : 500);
+
+                if (currentRoom === "entrance") {
+
+                    await showMessage([
+                        "The line is disconnected."
+                    ]);
+
+                }
+
+                scheduleTelephone();
+
+                break;
+
+
+            case "mat":
+
+                await showMessage([
+                    "PLEASE REMOVE YOUR SHOES."
+                ]);
+
+                break;
+
+
+            case "door":
+
+                await showMessage([
+                    "EXIT REQUEST RECEIVED",
+                    "RESIDENT STATUS: NOT CLEARED",
+                    "PLEASE ENJOY YOUR STAY."
+                ]);
+
+                break;
+
+
+            case "door2":
+
+                await showMessage([
+                    "It's another doorway...",
+                    "It's much cozier in this room."
+                ]);
+
+                break;
+
+        }
+
+    }
+
+
+    /* =====================================
+       TELEPHONE
+    ===================================== */
+
+    function scheduleTelephone() {
+
+        clearTimeout(phoneTimer);
+
+        if (currentRoom !== "entrance") return;
+
+        phoneTimer = setTimeout(() => {
+
+            if (currentRoom !== "entrance") return;
+
+            const telephone = hotspots.querySelector(
+                '[data-object="telephone"]'
+            );
+
+            if (telephone) {
+
+                telephone.classList.add("ringing");
+
+                setTimeout(() => {
+
+                    telephone.classList.remove("ringing");
+
+                }, 4000);
+
+            }
+
+            scheduleTelephone();
+
+        }, 30000 + Math.random() * 35000);
+
+    }
+
+
+    /* =====================================
+       HOTSPOT EVENTS
+    ===================================== */
+
+    hotspots.addEventListener("click", event => {
+
+        const button = event.target.closest(".room-hotspot");
+
+        if (!button || !hotspots.contains(button)) return;
+
+        interact(button.dataset.object);
+
+    });
+
+
+    /* =====================================
+       ROOM NAVIGATION
+    ===================================== */
+
+    async function enterRoom(roomName) {
+
+        const room = rooms[roomName];
+
+        if (!room) return;
+
+        const token = ++renderToken;
+
+        currentRoom = roomName;
+
+        clearTimeout(phoneTimer);
+
+        hotspots.hidden = !room.hotspots;
+
+        hotspots.querySelectorAll(".room-hotspot").forEach(button => {
+
+            button.classList.remove("ringing");
+
+        });
+
+
+        // UPDATE NAVIGATION
+
+        navigation.querySelectorAll(".room-button").forEach(button => {
+
+            const active = button.dataset.room === roomName;
+
+            button.classList.toggle("active", active);
+
+            if (active) {
+
+                button.setAttribute("aria-current", "page");
+
+            } else {
+
+                button.removeAttribute("aria-current");
+
+            }
+
+        });
+
+
+        // CLEAR PREVIOUS DESCRIPTION
+
+        roomContent.replaceChildren();
+
+
+        // CONSTRUCT ENVIRONMENT
+
+        await constructArt(room.art, token);
+
+        if (token !== renderToken) return;
+
+        syncHotspotLayer();
+
+
+        // CONSTRUCT DESCRIPTION
+
+        await constructDescription(room.description, token);
+
+        if (token !== renderToken) return;
+
+
+        // ENABLE TELEPHONE
+
+        if (roomName === "entrance") {
+
+            scheduleTelephone();
+
+        }
+
+    }
+
+
+    /* =====================================
+       NAVIGATION EVENTS
+    ===================================== */
+
+    navigation.addEventListener("click", event => {
+
+        const button = event.target.closest(".room-button");
+
+        if (!button || !navigation.contains(button)) return;
+
+        enterRoom(button.dataset.room);
+
+    });
+
+
+    /* =====================================
+       FUTURE DISCOVERY SUPPORT
+    ===================================== */
+
+    document.addEventListener("synoptics:discovery", event => {
+
+        const discovery = event.detail;
+
+        if (!discovery) return;
+
+        if (discovery === "resident-record") {
+
+            document.body.classList.add(
+                "resident-record-discovered"
+            );
+
+        }
+
+    });
+
+
+    /* =====================================
+       INITIAL ENVIRONMENT
+    ===================================== */
+
+    enterRoom("entrance");
+
+});

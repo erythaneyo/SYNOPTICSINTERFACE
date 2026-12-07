@@ -1,0 +1,266 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description" content="A small personal place on the internet. Welcome to synoptics.">
+
+    <title>synoptics // Home</title>
+
+    <!-- Google Fonts: Bentham -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bentham&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Custom Stylesheet -->
+<link rel="stylesheet" href="./styles.css?v=2">
+</head>
+
+<body>
+
+<div class="site-container">
+
+    <!-- HEADER -->
+    <header class="text-center bentham-regular">
+
+        <h1>synoptics</h1>
+
+        <p>A place where all things end up. // est established 04.17.2001 //</p>
+
+        <p class="small-text">A small place on the www</p>
+
+    </header>
+
+
+    <!-- NAVIGATION -->
+    <nav class="navbar navbar-expand-lg navbar-dark" aria-label="Main navigation">
+
+        <div class="container-fluid">
+
+            <a class="navbar-brand" href="index.html">HOME</a>
+
+            <button
+                class="navbar-toggler"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#siteNav"
+                aria-controls="siteNav"
+                aria-expanded="false"
+                aria-label="Toggle navigation">
+
+                <span class="navbar-toggler-icon"></span>
+
+            </button>
+
+            <div class="collapse navbar-collapse" id="siteNav">
+
+                <ul class="navbar-nav ms-auto">
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="about.html">WHO?</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="links.html">PLACES</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="guestbook.html">VISITORS</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="updates.html">LOG</a>
+                    </li>
+
+                </ul>
+
+            </div>
+
+        </div>
+
+    </nav>
+
+
+    <!-- MAINTENANCE NOTICE -->
+    <div class="alert mt-3 text-center" role="alert">
+
+        NOTICE: This website is still being maintained.
+        Last confirmed maintenance: 04/17/2001.
+
+    </div>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="content-box text-center">
+
+
+        <!-- WELCOME -->
+        <section aria-labelledby="welcome-heading">
+
+            <h2 id="welcome-heading">Welcome to my homepage.</h2>
+
+            <p>
+                Hello. I'm glad you found this place.
+                This is a small personal website where I keep
+                some information, links, and other things.
+            </p>
+
+            <p>
+                Feel free to look around. Everything [should] still work.
+            </p>
+
+        </section>
+
+
+        <!-- SERVER STATISTICS -->
+        <section class="pixel-box" aria-label="Server statistics">
+
+            <p class="small-text">the current time.</p>
+
+            <h3 id="clock">00:00:00</h3>
+
+            <p class="small-text">visitors since the reset.</p>
+
+            <h3 id="visitorCount">000001</h3>
+
+        </section>
+
+
+        <!-- ABOUT -->
+        <section aria-labelledby="about-heading">
+
+            <h2 id="about-heading">About this website</h2>
+
+            <p>
+                This page was originally created in April 2001.
+                I haven't changed much since then.
+            </p>
+
+            <p>
+                  Some pages may be incomplete.
+                    Some links may not work.
+                 Please excuse the inconvenience.
+            </p>
+
+        </section>
+
+
+        <!-- WARNING -->
+        <section class="warning-box" aria-label="Important notice">
+
+            <strong>IMPORTANT:</strong>
+
+            <p>
+                If you are looking for the old jpgs
+                they are no longer available.
+            </p>
+
+            <p class="small-text">
+                They were never made public.
+            </p>
+
+        </section>
+
+
+        <!-- SITE ACTIVITY -->
+        <section aria-labelledby="activity-heading">
+
+            <h2 id="activity-heading">Site activity</h2>
+
+            <p class="small-text">AUTOMATIC SERVER MESSAGE:</p>
+
+            <p id="randomMessage" aria-live="polite">
+                Checking server...
+            </p>
+
+        </section>
+
+
+        <hr>
+
+
+        <!-- SERVER INFORMATION -->
+        <section aria-labelledby="server-heading">
+
+            <h2 id="server-heading">Server information</h2>
+
+            <p>
+                Connection:
+                <span class="status">ACTIVE</span>
+            </p>
+
+            <p>
+                Owner:
+                <span class="offline">NOT AVAILABLE</span>
+            </p>
+
+            <p>Last response: 04/17/2001</p>
+
+            <button
+                class="retro-button"
+                type="button"
+                onclick="checkStatus()">
+
+                Check server status
+
+            </button>
+
+            <p id="statusOutput" class="small-text" aria-live="polite">
+                No status check performed.
+            </p>
+
+        </section>
+
+
+        <!-- WEBMASTER MESSAGE -->
+        <section class="pixel-box" aria-label="Webmaster message">
+
+            <p class="small-text">A MESSAGE FROM THE WEBMASTER</p>
+
+            <p>
+                Thank you for visiting.
+                I hope you find what you're looking for.
+            </p>
+
+            <p class="small-text">
+                You can stop looking now.
+            </p>
+
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer class="text-center">
+
+        <p>synoptics</p>
+
+        <p>Copyright © 2001. All rights reserved.</p>
+
+        <p>Best viewed at 800x600 resolution.</p>
+
+        <p>
+            Connection status:
+            <span class="status">ONLINE</span>
+        </p>
+
+    </footer>
+
+</div>
+
+
+<!-- BOOTSTRAP JAVASCRIPT -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- CUSTOM JAVASCRIPT -->
+<script src="script.js"></script>
+
+</body>
+</html>

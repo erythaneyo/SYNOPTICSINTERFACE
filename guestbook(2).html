@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>synoptics // Visitors</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css?v=3">
+    <style>
+#synEntryList{text-align:left}
+#synEntryList .guest-entry{margin:15px 0}
+#synEntryStatus{margin-top:12px}
+/* =========================================================
+   SYNOPTICS // guestbook anomaly styling (isolated)
+   ========================================================= */
+
+[data-hs] { position: relative; }
+[data-hs]::after { content: ""; position: absolute; top: -5px; right: -5px; bottom: -5px; left: -5px; }
+
+/* progress marks in the header */
+.syn-mark { color: #bd8580; transition: color .6s ease; }
+.syn-mark.on { color: #f0b1a4; }
+
+#synBioCanvas { position: fixed; top: 0; left: 0; display: block; pointer-events: none; z-index: 900; }
+
+/* the cork has no handle: the grab area sits on the cork itself */
+#synBioGrip {
+    position: fixed; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px;
+    z-index: 901; background: transparent; pointer-events: none; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#synBioGrip.live { pointer-events: auto; cursor: grab; }
+#synBioGrip.live.gripping { cursor: grabbing; }
+
+#synBioDark { position: fixed; inset: 0; z-index: 899; background: #030001; opacity: 0; pointer-events: none; }
+#synBioDark.block { pointer-events: auto; }
+
+html.syn-bio-active .site-container { transform-origin: 0 50%; will-change: transform; }
+html.syn-bio-door .site-container { visibility: hidden; }
+
+/* The door */
+#synDoorScene {
+    position: fixed; inset: 0; z-index: 902; display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 3s ease; overflow: hidden;
+}
+#synDoorScene.on { opacity: 1; }
+#synDoorScene.ready { pointer-events: auto; }
+
+#synDoorGlow {
+    position: absolute; inset: 0; opacity: 0; transition: opacity 2.6s ease-in;
+    background: radial-gradient(ellipse at center, #fff6e4 0%, #e9c9a0 32%, #3a1410 78%, #030001 100%);
+}
+#synDoorGlow.on { opacity: 1; }
+
+#synDoor {
+    position: relative; color: #e5dfd8; font-family: "Courier New", monospace;
+    line-height: 1.15; text-align: left; transform-origin: left center;
+    animation: synDoorBreath 6s ease-in-out infinite;
+}
+#synDoor.opening { animation: synDoorOpen 3s ease-in forwards; }
+
+#synDoorArt, #synKnobLayer {
+    margin: 0; padding: 0; background: transparent; border: none; color: inherit;
+    font: inherit; font-size: inherit; line-height: inherit; white-space: pre; overflow: visible;
+}
+#synKnobLayer { position: absolute; }
+#synKnobLayer .house-door-knob { position: relative; display: inline-block; cursor: pointer; transform-origin: center; }
+#synKnobLayer .house-door-knob::after { content: ""; position: absolute; inset: -20px; }
+#synKnobLayer .house-door-knob:focus-visible { outline: 1px dashed #bd8580; outline-offset: 6px; }
+#synKnobLayer .house-door-knob.knob-turning { animation: synKnobTurn .65s ease forwards; }
+
+@keyframes synKnobTurn { 0% { transform: rotate(0deg); } 50% { transform: rotate(35deg); } 100% { transform: rotate(70deg); } }
+@keyframes synDoorBreath { 0%, 100% { opacity: .9; } 50% { opacity: 1; } }
+@keyframes synDoorOpen {
+    0%   { opacity: 1; transform: perspective(900px) rotateY(0deg); }
+    70%  { opacity: .85; transform: perspective(900px) rotateY(-52deg); }
+    100% { opacity: 0; transform: perspective(900px) rotateY(-78deg); }
+}
+
+/* =========================================================
+   lock bar: a bank vault. Fixed to the top, three round vault
+   doors, a chain that pays out as you scroll and reels you back.
+   ========================================================= */
+body{padding-top:150px}
+
+#synGate{position:fixed;top:0;left:0;right:0;height:132px;z-index:50;display:flex;
+  justify-content:space-evenly;align-items:center;
+  transform:translateY(-125%);transition:transform 2.6s cubic-bezier(.25,.7,.2,1);
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,0) 20%,rgba(0,0,0,.45)),
+    repeating-linear-gradient(90deg,#34302b 0 1px,#25211d 1px 4px);
+  border-bottom:6px solid #7a622c;
+  box-shadow:0 12px 30px rgba(0,0,0,.85),inset 0 -3px 0 #a88a3e,inset 0 2px 0 #6a6258}
+#synGate.in{transform:none}
+#synGate.lifted{transform:translateY(-140%);transition:transform 2.8s cubic-bezier(.6,0,.8,.5)}
+/* rivets along the top edge, brass rivets along the bottom lip */
+#synGate::before{content:"";position:absolute;left:0;right:0;top:3px;height:8px;pointer-events:none;
+  background:radial-gradient(circle at 14px 4px,#9a9186 0 1.8px,#14100d 2.6px,transparent 3.3px) 0 0/28px 8px repeat-x}
+#synGate::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;pointer-events:none;
+  background:radial-gradient(circle at 12px 3px,#e4cb86 0 1.5px,#4a3a14 2.3px,transparent 3px) 0 0/24px 6px repeat-x}
+#synGate.alarm{animation:synAlarm .5s steps(1) 3}
+#synGate.alarm.long{animation-iteration-count:infinite}
+@keyframes synAlarm{
+  0%,100%{box-shadow:0 12px 30px rgba(0,0,0,.85),inset 0 -3px 0 #a88a3e,inset 0 2px 0 #6a6258}
+  50%{box-shadow:0 12px 30px rgba(0,0,0,.85),0 0 46px 8px rgba(192,64,44,.75),inset 0 -3px 0 #c0402c,inset 0 2px 0 #6a6258}}
+
+/* one vault door */
+.lk{position:relative;flex:none;width:116px;height:116px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.8))}
+.vsvg{display:block;width:100%;height:100%;overflow:visible}
+.lk.slam{animation:synSlam .6s ease-out}
+.lk.strain{animation:synRumble .08s linear infinite}
+@keyframes synSlam{0%{transform:none}16%{transform:translateY(4px) scale(.985)}40%{transform:translateY(-1px)}70%{transform:translateY(1px)}100%{transform:none}}
+@keyframes synRumble{0%{transform:translate(0,0)}25%{transform:translate(1px,-1px)}50%{transform:translate(-1px,1px)}75%{transform:translate(1px,1px)}100%{transform:translate(0,0)}}
+
+/* combination dial: right, pause, left, pause, right */
+.vw,.vd{transform-box:fill-box;transform-origin:center}
+.lk.dialing .vd{animation:synDial 2s cubic-bezier(.45,0,.3,1) forwards}
+@keyframes synDial{
+  0%{transform:rotate(0)}
+  30%{transform:rotate(250deg)}
+  38%{transform:rotate(250deg)}
+  62%{transform:rotate(60deg)}
+  70%{transform:rotate(60deg)}
+  100%{transform:rotate(360deg)}}
+
+/* handwheel */
+.vw{transition:transform 1.2s cubic-bezier(.5,0,.25,1)}
+.lk.wheel .vw{transform:rotate(100deg)}
+
+/* eight radial bolts shoot out into the frame, one after another */
+.vb{transition:transform .55s cubic-bezier(.5,0,.2,1)}
+.lk.bolts .vb{transform:translateX(13px)}
+.lk.fast .vb{transition-duration:.3s;transition-delay:0s!important}
+.lk.fast .vw{transition-duration:.5s}
+
+/* lamp */
+.lamp{fill:#3a100c;transition:fill .3s,filter .3s}
+.lk.lit .lamp{fill:#ff8466;filter:drop-shadow(0 0 3px #ff5a3c)}
+
+/* the chain: fixed to the right edge, links pay out with the scroll */
+#synChain{position:fixed;right:10px;top:0;bottom:calc(9vh + 36px);width:24px;z-index:49;pointer-events:none;
+  background-repeat:repeat-y;background-size:100% auto;filter:drop-shadow(2px 0 2px rgba(0,0,0,.75));
+  opacity:0;transition:opacity 1.5s}
+#synChainEnd{position:fixed;right:0;bottom:9vh;width:44px;height:52px;z-index:49;pointer-events:none;
+  transform-origin:50% 0;animation:synSway 4.5s ease-in-out infinite;opacity:0;transition:opacity 1.5s}
+#synChain.in,#synChainEnd.in{opacity:1}
+#synChain.taut{animation:synTaut .09s linear infinite}
+#synChain.violent{animation:synTautHard .05s linear infinite}
+@keyframes synSway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes synTaut{0%,100%{transform:translateX(0)}50%{transform:translateX(1px)}}
+@keyframes synTautHard{0%,100%{transform:translateX(-2px)}50%{transform:translateX(3px)}}
+#synChain.snap,#synChainEnd.snap{animation:none;opacity:0;
+  transition:transform 1.1s cubic-bezier(.5,0,.9,.5),opacity 1.1s;transform:translateY(130vh) rotate(10deg)}
+
+@media(max-width:760px){
+  body{padding-top:130px}
+  #synGate{height:112px}
+  .lk{width:96px;height:96px}
+}
+@media(max-width:520px){
+  body{padding-top:108px}
+  #synGate{height:92px}
+  .lk{width:78px;height:78px}
+  #synChain{width:18px;right:6px}
+  #synChainEnd{width:34px;height:40px;right:0}
+}
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="site-container">
+
+    <!-- HEADER -->
+
+    <header class="text-center">
+
+        <h1>VISITORS</h1>
+
+        <p>GUESTBOOK // FILE 004</p>
+
+        <p class="small-text">VISITOR RECORDS AND CORRESPONDENCE</p>
+
+        <p class="small-text" id="synMarks" aria-hidden="true">LOCKS: <span class="syn-mark">[ ]</span> <span class="syn-mark">[ ]</span> <span class="syn-mark">[ ]</span></p>
+
+    </header>
+
+
+    <!-- NAVIGATION -->
+
+    <nav class="navbar navbar-expand-lg navbar-dark" aria-label="Main navigation">
+
+        <div class="container-fluid">
+
+            <a class="navbar-brand" href="index.html">HOME</a>
+
+            <button class="navbar-toggler" type="button"
+                data-bs-toggle="collapse" data-bs-target="#siteNav"
+                aria-controls="siteNav" aria-expanded="false"
+                aria-label="Toggle navigation">
+
+                <span class="navbar-toggler-icon"></span>
+
+            </button>
+
+            <div class="collapse navbar-collapse" id="siteNav">
+
+                <ul class="navbar-nav ms-auto">
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="about.html">WHO?</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="links.html">PLACES</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="guestbook.html"
+                           aria-current="page">VISITORS</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="updates.html">LOG</a>
+                    </li>
+
+                </ul>
+
+            </div>
+
+        </div>
+
+    </nav>
+
+
+    <!-- MAIN CONTENT -->
+
+    <main class="content-box">
+
+        <!-- INTRODUCTION -->
+
+        <section>
+
+            <h2>Guestbook</h2>
+
+            <p>
+                If you have visited this website, please leave a message.
+                I enjoy knowing who has stopped by.
+            </p>
+
+            <p>
+                It's nice knowing someone is out there.
+            </p>
+
+            <p class="small-text">
+                Messages are stored locally in your browser.
+            </p>
+
+        </section>
+
+
+        <!-- GUESTBOOK FORM -->
+
+        <section class="pixel-box">
+
+            <h3>LEAVE A MESSAGE</h3>
+
+            <form id="synEntryForm">
+
+                <label for="synVisitorName">Name:</label>
+
+                <input
+                    type="text"
+                    id="synVisitorName"
+                    maxlength="40"
+                    required
+                    autocomplete="off"
+                >
+
+                <br><br>
+
+                <label for="synVisitorMessage">Message:</label>
+
+                <textarea
+                    id="synVisitorMessage"
+                    rows="4"
+                    maxlength="300"
+                    required
+                ></textarea>
+
+                <br><br>
+
+                <button class="retro-button" type="submit">
+                    Submit entry
+                </button>
+
+                <p id="synEntryStatus" class="small-text"
+                   aria-live="polite">
+                    Ready to receive your message.
+                </p>
+
+            </form>
+
+        </section>
+
+
+        <hr>
+
+
+        <!-- ARCHIVED ENTRIES -->
+
+        <section>
+
+            <h2>Previous entries</h2>
+
+            <p class="small-text">
+                RECOVERED green<span data-hs="0">BOOK</span> RECORDS // 2001
+            </p>
+
+            <div id="synEntryList">
+
+                <!-- ARCHIVED ENTRIES (2001) -->
+
+                <div class="guest-entry">
+
+                    <strong><span data-hs="0">Anonymous</span></strong>
+
+                    <p>
+                        Nice website! I found this through another
+                        personal homepage. Hope you keep updating it.
+                    </p>
+
+                    <small>04/12/2001</small>
+
+                </div>
+
+
+                <div class="guest-entry">
+
+                    <strong>Rick</strong>
+
+                    <p>
+                        Cool layout. The colors are different from
+                        most sites I see. Want to trade links?
+                    </p>
+
+                    <small>04/13/2001</small>
+
+                </div>
+
+
+                <div class="guest-entry">
+
+                    <strong>Sarah</strong>
+
+                    <p>
+                        I really like your photographs.
+                        The one of the <span data-hs="0">garden</span> was my favorite.
+                    </p>
+
+                    <small>04/14/2001</small>
+
+                </div>
+
+
+                <div class="guest-entry">
+
+                    <strong>Mom</strong>
+
+                    <p>
+                        Michael, your father showed me how to sign this.
+                        Call when you get a chance. Eat something.
+                    </p>
+
+                    <small>04/15/2001</small>
+
+                </div>
+
+
+                <div class="guest-entry">
+
+                    <strong>Daniel</strong>
+
+                    <p>
+                        Michael, are you <span data-hs="0">still</span> around?
+                        Haven't seen you online lately.
+                    </p>
+
+                    <small>04/16/2001</small>
+
+                </div>
+
+
+                <div class="guest-entry">
+
+                    <strong>Tom K.</strong>
+
+                    <p>
+                        Loaded fine for me, but the picture of the back
+                        garden looked different when I opened it a second time.
+                        Probably my connection.
+                    </p>
+
+                    <small>04/16/2001</small>
+
+                </div>
+
+
+                <!-- STRANGE ENTRY -->
+
+                <div class="guest-entry">
+
+                    <strong>m.</strong>
+
+                    <p>
+                        You showed me the <span data-hs="0">greenhouse</span> once.
+                        I remember the green glass and the little
+                        room behind it. You said it was the <span data-hs="1">safest</span>
+                    </p>
+
+                    <small>04/17/2001</small>
+
+                </div>
+
+
+                <div class="guest-entry">
+
+                    <strong>r.</strong>
+
+                    <p>
+                        The basement stairs went on longer than I remembered.
+                        I stopped counting.
+                    </p>
+
+                    <small>04/17/2001</small>
+
+                </div>
+
+
+                <!-- UNIDENTIFIED ENTRY -->
+
+                <div class="guest-entry">
+
+                    <strong><span data-hs="2">.</span></strong>
+
+                    <p>
+                        I found the <span data-hs="0">door</span>.
+                    </p>
+
+                    <p>
+                        Why did you <span data-hs="0">lock</span> it again?
+                    </p>
+
+                    <small><span data-hs="0">DATE UNKNOWN</span></small>
+
+                </div>
+
+
+            </div>
+
+        </section>
+
+
+        <hr>
+
+
+        <!-- NOTICE -->
+
+        <section class="warning-box">
+
+            <p>
+                Some messages may have been <span data-hs="0">removed</span>.
+            </p>
+
+            <p class="small-text">
+                The owner has requested that certain entries remain private.
+            </p>
+
+        </section>
+
+
+        <!-- FINAL MESSAGE -->
+
+        <section>
+
+            <p class="small-text">
+                TOTAL ENTRIES: <span data-hs="0">UNKNOWN</span>
+            </p>
+
+            <p class="small-text">
+                LAST ARCHIVED ENTRY: 04/17/2001
+            </p>
+
+            <p class="hidden-message">
+                Thank you for rememberin<span data-hs="3">G</span>.
+            </p>
+
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+
+    <footer class="text-center">
+
+        <p>synoptics // FILE 004</p>
+
+        <p>Copyright © 2001. All rights reserved.</p>
+
+        <p>END OF RECORDS</p>
+
+        <p> look for the <span data-hs="0">house</span></p>
+
+    </footer>
+
+</div>
+
+
+<!-- LOCK BAR (the vault doors and the chain are built by the script below) -->
+<div id="synGate" aria-hidden="true">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <radialGradient id="synVFrame" cx=".4" cy=".35" r=".9">
+        <stop offset="0" stop-color="#5c554d"/><stop offset=".6" stop-color="#2e2a25"/><stop offset="1" stop-color="#14110e"/>
+      </radialGradient>
+      <radialGradient id="synVDoor" cx=".35" cy=".3" r=".95">
+        <stop offset="0" stop-color="#90877c"/><stop offset=".5" stop-color="#4e4740"/><stop offset="1" stop-color="#26221e"/>
+      </radialGradient>
+      <linearGradient id="synVBolt" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#c8bfb3"/><stop offset=".5" stop-color="#7d7469"/><stop offset="1" stop-color="#3a342e"/>
+      </linearGradient>
+    </defs>
+  </svg>
+</div>
+<div id="synChain" aria-hidden="true"></div>
+<div id="synChainEnd" aria-hidden="true"></div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="./script.js"></script>
+<script>
+/* =========================================================
+   SYNOPTICS // shared Web Audio engine
+   One AudioContext for the locks and the flesh. It is created
+   on the first click, so browsers never block it.
+   ========================================================= */
+window.SynAudio = (function () {
+    'use strict';
+
+    var AC = null;
+
+    function ctx(create) {
+        if (!AC && create) {
+            try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no audio */ }
+        }
+        if (AC && AC.state === 'suspended') { try { AC.resume(); } catch (e) { /* ignore */ } }
+        return AC;
+    }
+
+    function tone(f0, f1, d, v, type) {
+        var a = ctx(true); if (!a) return;
+        var o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
+        g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+        o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d);
+    }
+
+    function noise(d, v, fq) {
+        var a = ctx(true); if (!a) return;
+        var n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0);
+        for (var i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+        f.type = 'bandpass'; f.frequency.value = fq; g.gain.value = v;
+        s.buffer = b; s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+    }
+
+    return { ctx: ctx, tone: tone, noise: noise };
+})();
+</script>
+<script>
+/* =========================================================
+   SYNOPTICS // guestbook anomaly renderer
+   Nothing here touches the page until SynopticsBiology.emerge().
+   ========================================================= */
+
+(function () {
+    'use strict';
+
+    var CFG = {
+        exitUrl: 'correspondence.html',   // where the door leads
+        growSeconds: 8,
+        seed: 20010417
+    };
+
+    var TAU = Math.PI * 2, K = 26;
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    function mulberry(a) {
+        return function () {
+            a |= 0; a = a + 0x6D2B79F5 | 0;
+            var t = Math.imul(a ^ a >>> 15, 1 | a);
+            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+    }
+    function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function ss(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+    function frac(x) { return x - Math.floor(x); }
+    function hb(x) { var s = Math.sin(x * 2.3 + Math.sin(x * .7)); return s > 0 ? Math.pow(s, 6) : 0; }
+
+    var S = null, canvas, ctx, grip, dark, scene, doorEl, glow, container, dispEl;
+    var started = false, last = 0, drag = null, lastPush = -1, lastWarp = 0, lastDisp = -1;
+    var vw = 0, vh = 0, dpr = 1, sc = 1, pr = 40, dMax = 70, pMax = 300, hx = 0, hy = 0;
+    var px = 0, py = 0;
+    var PH = [], lumps = [], bumps = [], pust = [], hairs = [], slimes = [], strands = [];
+    var jag = [], vessels = [], rust = [], speck = [], creases = [], drops = [], sucks = [];
+    var tex = null, texPat = null;
+    var base = null, vcv = null, vctx = null, vs = 1, plugSprite = null, fxs = null, fys = null, fullRect = null;
+    var perf = { ema: .016, n: 0, lvl: 0 }, LV = [1, .75, .55];
+    var tx = new Float32Array(220), ty = new Float32Array(220);
+
+    function growth(gt) {
+        var u = gt / CFG.growSeconds;
+        return clamp(.26 * ss(u / .16) + .30 * ss((u - .22) / .20) +
+                     .24 * ss((u - .52) / .18) + .20 * ss((u - .76) / .24), 0, 1);
+    }
+
+    /* ---------------- tissue texture ---------------- */
+
+    function makeTex() {
+        var n = 160, c = document.createElement('canvas');
+        c.width = c.height = n;
+        var g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data, r = mulberry(77);
+        function lat(sz) { var a = new Float32Array(sz * sz); for (var i = 0; i < a.length; i++) a[i] = r(); return a; }
+        var L = [lat(5), lat(10), lat(20), lat(40)];
+        function smp(a, s, u, v) {
+            u *= s; v *= s;
+            var xi = Math.floor(u), yi = Math.floor(v), fx = u - xi, fy = v - yi;
+            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+            var x0 = ((xi % s) + s) % s, x1 = (x0 + 1) % s, y0 = ((yi % s) + s) % s, y1 = (y0 + 1) % s;
+            return lerp(lerp(a[y0 * s + x0], a[y0 * s + x1], fx), lerp(a[y1 * s + x0], a[y1 * s + x1], fx), fy);
+        }
+        for (var y = 0; y < n; y++) {
+            for (var x = 0; x < n; x++) {
+                var u = x / n, v = y / n;
+                var a = smp(L[0], 5, u, v) * .45 + smp(L[1], 10, u, v) * .27 + smp(L[2], 20, u, v) * .17 + smp(L[3], 40, u, v) * .11;
+                var m = smp(L[1], 10, u + .37, v + .11);
+                a = clamp((a - .3) * 2.2, 0, 1);
+                var R = lerp(58, 150, a), G = lerp(6, 36, a), B = lerp(22, 56, a);
+                if (a > .62) { var q = (a - .62) * 2.6; R = lerp(R, 205, q); G = lerp(G, 98, q); B = lerp(B, 104, q); }
+                if (m < .38) { var p = (.38 - m) * 3.2; R = lerp(R, 70, p); G = lerp(G, 20, p); B = lerp(B, 84, p); }
+                if (m > .66 && a > .45) { var f = (m - .66) * 3; R = lerp(R, 204, f); G = lerp(G, 160, f); B = lerp(B, 100, f); }
+                var i4 = (y * n + x) * 4;
+                d[i4] = R; d[i4 + 1] = G; d[i4 + 2] = B; d[i4 + 3] = 255;
+            }
+        }
+        g.putImageData(im, 0, 0);
+        return c;
+    }
+
+    /* ---------------- vascular tree (screen-unit coordinates) ---------------- */
+
+    function buildVeins(r) {
+        var out = [], total = 0;
+        function grow(u, v, ang, len, w, depth, t0) {
+            if (total > 2000 || w < .5) return;
+            var n = Math.max(6, Math.round(len / .02)), step = len / n;
+            var pu = [u], pv = [v], a = ang, cu = u, cv = v, drift = (r() - .5) * .05, inside = false;
+            for (var i = 0; i < n; i++) {
+                a += drift + (r() - .5) * .28;
+                cu += Math.cos(a) * step; cv += Math.sin(a) * step;
+                var inb = cu > -.04 && cu < 1.06 && cv > -.04 && cv < 1.06;
+                if (inb) inside = true; else if (inside) break;
+                pu.push(cu); pv.push(cv);
+            }
+            var cnt = pu.length;
+            if (cnt < 5) return;
+            total += cnt;
+            var dur = .9 + len * 3.2;
+            out.push({ n: cnt, u: new Float32Array(pu), v: new Float32Array(pv), w0: w, w1: w * .7,
+                       depth: depth, t0: t0, dur: dur, deep: depth > 0 && r() < .33 });
+            if (depth >= 4) return;
+            var pb = [.14, .12, .09, .06][depth] || .04, since = 0;
+            for (var j = 4; j < cnt - 1; j++) {
+                since++;
+                if (since > 4 && r() < pb) {
+                    since = 0;
+                    var ta = Math.atan2(pv[j] - pv[j - 1], pu[j] - pu[j - 1]), side = r() < .5 ? -1 : 1;
+                    grow(pu[j], pv[j], ta + side * (.35 + r() * .8), len * (.35 + r() * .25),
+                         w * (.55 + r() * .12), depth + 1, t0 + dur * (j / cnt) + .2);
+                }
+            }
+        }
+        var i;
+        for (i = 0; i < 6; i++) grow(1.05, .06 + (i / 5) * .88 + (r() - .5) * .05, Math.PI + (r() - .5) * 1.0, .9 + r() * .6, 11 * (.8 + r() * .5), 0, .8 + i * .5 + r() * 2.5);
+        for (i = 0; i < 3; i++) grow(.15 + r() * .7, -.04, Math.PI / 2 + (r() - .5) * 1.2, .8 + r() * .5, 9 * (.8 + r() * .5), 0, 2 + i + r() * 2);
+        for (i = 0; i < 3; i++) grow(.15 + r() * .7, 1.04, -Math.PI / 2 + (r() - .5) * 1.2, .8 + r() * .5, 9 * (.8 + r() * .5), 0, 2.5 + i + r() * 2);
+        return out;
+    }
+
+    /* ---------------- geometry / DOM ---------------- */
+
+    function geom() {
+        vw = window.innerWidth; vh = window.innerHeight;
+        sc = clamp(Math.min(vw, vh) / 800, .6, 1.3);
+        pr = clamp(Math.min(vw, vh) * .075, 34, 66);
+        dMax = clamp(Math.min(vw, vh) * .09, 44, 80);
+        pMax = clamp(Math.min(vw, vh) * .55, 230, 420);
+        hx = vw * .5; hy = vh * .5;
+        dpr = LV[perf.lvl];
+        if (canvas) {
+            canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+            canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px';
+        }
+        var ny = Math.ceil((vh + 160) / 16) + 1;
+        fxs = new Float32Array(ny + 2); fys = new Float32Array(ny + 2);
+        fullRect = new Path2D(); fullRect.rect(-80, -80, vw + 160, vh + 160);
+        if (started && S && tex) { bakeBase(); resetVeins(); }
+    }
+
+    function setLevel(l) {
+        dpr = LV[l];
+        canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+    }
+
+    function buildDom() {
+        container = document.querySelector('.site-container');
+
+        canvas = document.createElement('canvas');
+        canvas.id = 'synBioCanvas'; canvas.setAttribute('aria-hidden', 'true');
+        ctx = canvas.getContext('2d');
+
+        grip = document.createElement('div');
+        grip.id = 'synBioGrip'; grip.setAttribute('aria-hidden', 'true');
+
+        dark = document.createElement('div');
+        dark.id = 'synBioDark';
+
+        document.body.appendChild(dark);
+        document.body.appendChild(canvas);
+        document.body.appendChild(grip);
+
+        document.documentElement.classList.add('syn-bio-active');
+
+        grip.addEventListener('pointerdown', function (e) {
+            if (!grip.classList.contains('live')) return;
+            e.preventDefault();
+            try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+            drag = { x: e.clientX, y: e.clientY, dx: S.Mx, dy: S.My };
+            S.dragging = true; S.tx = S.Mx; S.ty = S.My;
+            grip.classList.add('gripping');
+        });
+        grip.addEventListener('pointermove', function (e) {
+            if (!drag) return;
+            var tx2 = drag.dx + (e.clientX - drag.x), ty2 = drag.dy + (e.clientY - drag.y);
+            var m = Math.hypot(tx2, ty2), lim = pMax * 1.05;
+            if (m > lim) { tx2 *= lim / m; ty2 *= lim / m; m = lim; }
+            S.tx = tx2; S.ty = ty2;
+            if (m > 3) { S.dirx = tx2 / m; S.diry = ty2 / m; }
+        });
+        function release() { drag = null; S.dragging = false; grip.classList.remove('gripping'); }
+        grip.addEventListener('pointerup', release);
+        grip.addEventListener('pointercancel', release);
+        grip.addEventListener('lostpointercapture', release);
+
+        window.addEventListener('resize', function () { if (started && !S.done) geom(); });
+    }
+
+    /* ---------------- the door ---------------- */
+
+    function showDoor(instant) {
+        if (S.doorShown) return;
+        S.doorShown = true;
+        document.documentElement.classList.add('syn-bio-door');
+        dark.style.opacity = 1; dark.classList.add('block');
+
+        var DOOR = ["                                                                    .", "  =*****=*********************************###*#*############%########.", " .********************************#*#**##############################.", "  ***************************###**###################################", "  ***********************###*#***####################################", "  **************************#***#####################################", ".#*******=*+*******************+%*##***#**++++++++++++++++++%########", " %##*****+*%%********+++++++++*+%*##**#@#*****+*+++++++++**+%########", "  #*******=%%%***########***+**+%###**#@#%############**+**+%#####**#", "  %******++*@%*************#=***%###**#@#%**##########%*+**=%########", "  ##*****+=*@%*+****#**#***#=#**%###***@*%**##########%*+**+%####*#%#", " +%#******=#@%#+*****#***#*#=***@####**@*%**##########%****+%########", " :%#******=#@%#+******#****#=***@####*#@*%**##########%****+%########", "  =*******=#@%#+****#*##***#+#**@####**@*%**##########%****+%########", "  .*******+#@%%+**********+#+*+*%####*#@*%*********+++#*****#########", "   *******+#@#%#***#####****+*+*%###**#@*@###%%%%#%#####*+*#%########", "   *******+#@##################*%####*#%%#%%%########################", "   ********#****###############*############################%########", "   ********###***###############*####################################", "   ********####*####################################################*", "   *****##*#*###################********++++++++++++++++++-%########*", "   ****#*#*#@@+++++++++++++++++++++++++++++++++*+++++++++*+%########+", "   -+***#*##@@#########################################*+*+%########-", "   :****##*#%@#########################################*+**%########:", "    ***#####%@#########################################*+**%########.", "    **#######@%########################################*+**%########", "    ***######%%########################################*+**#########", "    **#*####*%@########################################*+**#######%#", "    ***#####+%@########################################*+***########", "    #*######*%@########################################*+***########", "    **######*@@########################################*+***########", "    =########@@#*######################################*+***########", "    .#######%@@########################################*+***########", "     *#######@@########################################*+***########", "     *#######@@########################################*+**", "     **######%@########################################*+**", "     **#####*%@########################################*+**", "     #*#####*#@########################################*+**#      *+", "     #*##*##**%%#######################################*+**#", "     ***###*#*%%#######################################*+**##     ##", "     -****##*+%@#######################################*+**########*", "     .******+*%@#######################################*+**########+", "      ******#*%@#######################################*+**########:", "      ***##***@@#######################################*+**########-", "      ****#**#@@##*####################################*+**########:", "      **=****#%@#######################################*+**########.", "      *****###%@#######################################*+**########", "      ********%%#######################################*+**########", "      #**#*+##%@##*####################################*+**########", "      *****+#*%@#######################################*+=*########", "      ********%@#######################################*+*+#######*", "      =*******%@#%%%%##%%%#%%%%##%%%%%%%%%%%%%%%%%%%%%%%#**########", "      :*******####*######*#*#####*#################################", "       *#********##*****##*#############*###################**.%%##", "       *********####*##*######################*%############*=*####", "       ******+++++++++++++++++===**#****%++++++++++++=====+##**%###", "       ********@#%+***********++*###*##*@%*#######**##*+**+###=%###", "       ********%*%+******#****=+*#*****#%%*+*#######*#*=***########", "       ********@+%+*****#*****++*#******@%*+*#########*+***########", "       ********%*%+**#*******+=****#*#**@%*+****####*#*+***########", "       #*******%*%+**********+=****##***@%*+**#*####*#*+**#######*#", "       #*******%#%+*++++++++=*=**+*#*#**%#*+++++++++++*++**#######*", "       #******+##%######%######*********%@%%%%%%%%%%%###+*#########", "       +******+*##%%%%%%%%%%#%%##+*#***#%%%%%%%%%%%#%%%%###########", "       +*********************#**##*****###################*########", "       =*********#*********************###*########################", "       :*******###%%%%%%%%%%%%%##%#****################***#*#######", "       .******+#%*=++++++=======++******@%++++++++++++==+*#########", "        ******+%%#*+##########+*++******@%*+#%%%%%####**+*#########", "        ******+#%%+=*********#+*++#*****@%*+***#*****#*+++####*##*#", "        ******+*%%*=*********#+*++#*****@%*+*********#*++*#####*##+", "        =*******%%*+*********#++++#****+@%*+*********#++++*####***-", "        ******+*%#*+*********#++++#*****%#*+*********#++=+*#*##**#.", "       *#*****+*%*############*+=+%*****%####%%%%#%#%##+=+**##****.", "       +#*****+*%####%###%######*+%****+%#%%%%%%%%%%%%%%#+%#******.", "        #******+++*+**+*********+*************************=*******", "        #*************************************************:*******", "        +*++++*+****************+**++++++**+**********#***.*+-:-#-"];
+        var KNOB = {"row": 34, "col": 59, "lines": ["'.+888+. ", "/       \\", "|       |", " .8___8  ", " '=====;=", "  '====  "]};
+
+        scene = document.createElement('div'); scene.id = 'synDoorScene';
+        glow = document.createElement('div'); glow.id = 'synDoorGlow';
+        doorEl = document.createElement('div'); doorEl.id = 'synDoor';
+
+        var art = document.createElement('pre'); art.id = 'synDoorArt'; art.textContent = DOOR.join('\n');
+        var layer = document.createElement('pre'); layer.id = 'synKnobLayer';
+        layer.style.left = KNOB.col + 'ch'; layer.style.top = (KNOB.row * 1.15) + 'em';
+        var knob = document.createElement('span');
+        knob.className = 'house-door-knob'; knob.setAttribute('role', 'button');
+        knob.setAttribute('tabindex', '0'); knob.setAttribute('aria-label', 'Door knob');
+        knob.textContent = KNOB.lines.join('\n');
+        layer.appendChild(knob); doorEl.appendChild(art); doorEl.appendChild(layer);
+        scene.appendChild(glow); scene.appendChild(doorEl); document.body.appendChild(scene);
+
+        function fit() {
+            var rows = DOOR.length, cols = 0, i;
+            for (i = 0; i < rows; i++) cols = Math.max(cols, DOOR[i].length);
+            var fs = Math.min(window.innerHeight * .94 / (rows * 1.15), window.innerWidth * .96 / (cols * .6));
+            doorEl.style.fontSize = Math.max(4, fs).toFixed(2) + 'px';
+        }
+        fit();
+        window.addEventListener('resize', fit);
+
+        var leaving = false;
+        function open() {
+            if (leaving || !scene.classList.contains('ready')) return;
+            leaving = true;
+            knob.classList.add('knob-turning');
+            setTimeout(function () { doorEl.classList.add('opening'); glow.classList.add('on'); }, 700);
+            setTimeout(function () { window.location.assign(CFG.exitUrl); }, 3700);
+        }
+        scene.addEventListener('click', function (e) {
+            if (e.target === knob || (e.target.closest && e.target.closest('.house-door-knob'))) open();
+        });
+        scene.addEventListener('keydown', function (e) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target === knob) { e.preventDefault(); open(); }
+        });
+
+        requestAnimationFrame(function () { requestAnimationFrame(function () { scene.classList.add('on'); }); });
+        setTimeout(function () { scene.classList.add('ready'); }, instant ? 400 : 3200);
+    }
+
+    /* ---------------- fluids ---------------- */
+
+    function spawnDrops(n, x, y, spread, up, col) {
+        for (var i = 0; i < n && drops.length < 200; i++) {
+            var a = Math.random() * TAU, sp = Math.random() * spread;
+            drops.push({ x: x + (Math.random() - .5) * 8, y: y + (Math.random() - .5) * 8,
+                         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - up, l: 0, life: 1.2 + Math.random() * 2,
+                         s: 1.3 + Math.random() * 3.8, c: col || 0 });
+        }
+    }
+
+    /* ---------------- plug ---------------- */
+
+    function plugPos() { return { x: hx + S.Dx, y: hy + S.Dy }; }
+
+    function paintPlug() {
+        var i;
+        ctx.save();
+
+        fillEll(5, 9, 68, 68, [0, 'rgba(0,0,0,.6)', .7, 'rgba(10,0,4,.3)', 1, 'rgba(10,0,4,0)']);
+
+        /* fleshy collar the cork is wedged into */
+        ctx.strokeStyle = 'rgba(120,28,44,.7)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(3, 6, 53, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = 'rgba(244,170,176,.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(3, 6, 55, 3.4, 4.8); ctx.stroke();
+
+        /* cork side wall (a cylinder seen slightly from above) */
+        var w = ctx.createRadialGradient(3, 6, 10, 0, 0, 52);
+        w.addColorStop(0, '#9a7442'); w.addColorStop(.8, '#6c4b26'); w.addColorStop(1, '#2f1d0e');
+        ctx.fillStyle = w; ctx.beginPath(); ctx.arc(3, 6, 50, 0, TAU); ctx.fill();
+
+        /* cork top, with its pitted grain */
+        var c = ctx.createRadialGradient(-12, -14, 4, -2, -3, 48);
+        c.addColorStop(0, '#dcbb82'); c.addColorStop(.6, '#bd9558'); c.addColorStop(1, '#8a6532');
+        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(-2, -3, 46, 0, TAU); ctx.fill();
+        for (i = 0; i < speck.length; i++) {
+            var sp = speck[i], sx = -2 + Math.cos(sp.a) * sp.d, sy = -3 + Math.sin(sp.a) * sp.d;
+            ctx.fillStyle = sp.k < .6 ? 'rgba(70,42,20,.55)' : 'rgba(238,208,152,.5)';
+            ctx.beginPath(); ctx.ellipse(sx, sy, sp.r * 1.3, sp.r, sp.a, 0, TAU); ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(40,22,8,.6)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(-2, -3, 46, 0, TAU); ctx.stroke();
+
+        /* wax seal poured over one side, dripping across the rim */
+        var wx = ctx.createLinearGradient(-6, -34, 42, 46);
+        wx.addColorStop(0, '#a82a36'); wx.addColorStop(.6, '#6e0f1c'); wx.addColorStop(1, '#3c0610');
+        ctx.fillStyle = wx; ctx.beginPath();
+        ctx.moveTo(8, -34); ctx.bezierCurveTo(36, -30, 50, -6, 42, 20); ctx.bezierCurveTo(38, 38, 16, 50, -6, 44);
+        ctx.bezierCurveTo(-18, 40, -8, 26, -4, 14); ctx.bezierCurveTo(0, 2, -6, -14, 8, -34); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,200,200,.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, -32); ctx.bezierCurveTo(32, -28, 46, -8, 41, 12); ctx.stroke();
+        ctx.fillStyle = '#6e0f1c';
+        [[30, 49, 5, 11], [14, 53, 4, 9], [46, 34, 4, 10]].forEach(function (d) {
+            ctx.beginPath(); ctx.ellipse(d[0], d[1], d[2], d[3], 0, 0, TAU); ctx.fill();
+            ctx.fillStyle = 'rgba(255,214,214,.55)'; ctx.beginPath(); ctx.arc(d[0] - 1.5, d[1] - 2, 1.4, 0, TAU); ctx.fill(); ctx.fillStyle = '#6e0f1c';
+        });
+
+        /* slime film */
+        ctx.fillStyle = 'rgba(196,84,96,.14)'; ctx.beginPath(); ctx.arc(-2, -3, 46, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,232,232,.5)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(-2, -3, 41, 3.5, 4.5); ctx.stroke();
+        ctx.restore();
+    }
+
+    function bakePlug() {
+        plugSprite = document.createElement('canvas'); plugSprite.width = plugSprite.height = 400;
+        var g = plugSprite.getContext('2d'), sv = ctx;
+        ctx = g; g.translate(200, 200); g.scale(2, 2);
+        paintPlug();
+        ctx = sv;
+    }
+
+    function drawPlug(x, y, scale, alpha) {
+        if (alpha <= .01) return;
+        var k = pr * scale / 50;
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.drawImage(plugSprite, x - 100 * k, y - 100 * k, 200 * k, 200 * k);
+        ctx.globalAlpha = 1;
+    }
+
+    function fillEll(x, y, rx, ry, stops) {
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
+        var g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        for (var i = 0; i < stops.length; i += 2) g.addColorStop(stops[i], stops[i + 1]);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+        ctx.restore();
+    }
+
+    function smoothPath(xs, ys, n) {
+        var p = new Path2D();
+        p.moveTo((xs[n - 1] + xs[0]) / 2, (ys[n - 1] + ys[0]) / 2);
+        for (var i = 0; i < n; i++) {
+            var j = (i + 1) % n;
+            p.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[j]) / 2, (ys[i] + ys[j]) / 2);
+        }
+        p.closePath();
+        return p;
+    }
+
+    /* ---------------- events ---------------- */
+
+    function snap(i) {
+        auSnap();
+        var s = strands[i], P = plugPos(), psc = 1 + .3 * S.q;
+        s.snapped = true; s.snapT = S.rt;
+        s.sx = P.x + Math.cos(s.a) * pr * psc * .92; s.sy = P.y + Math.sin(s.a) * pr * psc * .92;
+        S.snapQ = Math.max(S.snapQ, s.thr);
+        var ax = hx + Math.cos(s.a) * pr * s.ra, ay = hy + Math.sin(s.a) * pr * s.ra;
+        spawnDrops(6, (s.sx + ax) / 2, (s.sy + ay) / 2, 3.5, 1, 0);
+    }
+
+    function pop() {
+        var P = plugPos();
+        S.popped = true; S.popT = S.rt; S.Hx = P.x; S.Hy = P.y; auPop();
+        S.fx = P.x; S.fy = P.y; S.fvx = S.dirx * 1; S.fvy = -2.5; S.fs = 1 + .3 * S.q;
+        drag = null; S.dragging = false; grip.classList.remove('gripping', 'live');
+        spawnDrops(110, P.x, P.y, 12, 2, 0);
+        if (container) {
+            var rc = container.getBoundingClientRect();
+            container.style.transformOrigin = (P.x - rc.left) + 'px ' + (P.y - rc.top) + 'px';
+        }
+        document.documentElement.style.overflow = 'hidden';
+        document.dispatchEvent(new CustomEvent('synoptics:extracted'));
+    }
+
+    /* ---------------- cached layers ---------------- */
+
+    function bakeBase() {
+        var bw = Math.ceil(vw * .5), bh = Math.ceil(vh * .5), i;
+        base = document.createElement('canvas'); base.width = bw; base.height = bh;
+        var g = base.getContext('2d'), sv = ctx;
+        ctx = g; g.scale(.5, .5);
+        var pat = g.createPattern(tex, 'repeat');
+
+        var bg = g.createRadialGradient(vw * .55, vh * .5, 0, vw * .55, vh * .5, Math.max(vw, vh) * .85);
+        bg.addColorStop(0, 'rgba(76,9,30,.95)'); bg.addColorStop(.6, 'rgba(104,17,40,.94)'); bg.addColorStop(1, 'rgba(40,4,16,.96)');
+        g.fillStyle = bg; g.fillRect(0, 0, vw, vh);
+
+        g.save(); g.globalAlpha = .46; g.scale(2.6, 2.6); g.fillStyle = pat; g.fillRect(0, 0, vw / 2.6, vh / 2.6); g.restore();
+        g.save(); g.globalAlpha = .38; g.globalCompositeOperation = 'multiply'; g.scale(5.5, 5.5); g.fillStyle = pat; g.fillRect(0, 0, vw / 5.5, vh / 5.5); g.restore();
+
+        /* static relief */
+        for (i = 4; i < bumps.length; i++) {
+            var b = bumps[i], x = b.u * vw, y = b.v * vh, r = b.r * sc;
+            fillEll(x + r * .24, y + r * .3, r * 1.15, r * 1.15, [0, 'rgba(14,0,6,.5)', .6, 'rgba(14,0,6,.28)', 1, 'rgba(14,0,6,0)']);
+            fillEll(x, y, r, r, [0, 'rgba(186,74,86,.24)', .7, 'rgba(150,40,58,.1)', 1, 'rgba(120,24,44,0)']);
+            fillEll(x - r * .28, y - r * .34, r * .56, r * .42, [0, 'rgba(255,218,218,.36)', .5, 'rgba(255,200,200,.12)', 1, 'rgba(255,200,200,0)']);
+            fillEll(x - r * .34, y - r * .4, r * .12, r * .08, [0, 'rgba(255,244,244,.55)', 1, 'rgba(255,244,244,0)']);
+        }
+
+        /* hairs */
+        g.lineCap = 'round'; g.lineWidth = 1; g.strokeStyle = 'rgba(18,5,5,.7)';
+        for (i = 0; i < hairs.length; i++) {
+            var h = hairs[i], x0 = h.u * vw, y0 = h.v * vh;
+            g.beginPath(); g.moveTo(x0, y0);
+            g.quadraticCurveTo(x0 + Math.cos(h.a) * h.l * .5 + h.c, y0 + Math.sin(h.a) * h.l * .5, x0 + Math.cos(h.a) * h.l, y0 + Math.sin(h.a) * h.l);
+            g.stroke();
+        }
+
+        /* fluid tint and depth vignette */
+        g.fillStyle = 'rgba(74,8,28,.16)'; g.fillRect(0, 0, vw, vh);
+        var vg = g.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * .35, vw / 2, vh / 2, Math.hypot(vw, vh) * .6);
+        vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+        g.fillStyle = vg; g.fillRect(0, 0, vw, vh);
+        ctx = sv;
+    }
+
+    function resetVeins() {
+        vs = clamp(Math.sqrt(1.6e6 / (vw * vh)), .5, 1);
+        vcv = document.createElement('canvas');
+        vcv.width = Math.ceil(vw * vs); vcv.height = Math.ceil(vh * vs);
+        vctx = vcv.getContext('2d'); vctx.lineCap = 'round'; vctx.lineJoin = 'round';
+        for (var i = 0; i < vessels.length; i++) vessels[i].dc = 0;
+    }
+
+    function seg(g, x0, y0, x1, y1, col, w) {
+        g.strokeStyle = col; g.lineWidth = Math.max(.4, w);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    }
+
+    /* each vein segment is drawn once, the moment it grows */
+    function growVeins(gt) {
+        var g = vctx;
+        for (var k = 0; k < vessels.length; k++) {
+            var v = vessels[k], p = clamp((gt - v.t0) / v.dur, 0, 1);
+            if (p <= 0) continue;
+            var m = p >= 1 ? v.n - 1 : Math.floor(p * (v.n - 1));
+            for (var i = v.dc; i < m; i++) {
+                var x0 = v.u[i] * vw * vs, y0 = v.v[i] * vh * vs, x1 = v.u[i + 1] * vw * vs, y1 = v.v[i + 1] * vh * vs;
+                var w = (v.w0 + (v.w1 - v.w0) * (i / (v.n - 1))) * sc * vs;
+                seg(g, x0 + 1.5 * vs, y0 + 2 * vs, x1 + 1.5 * vs, y1 + 2 * vs, 'rgba(22,0,9,.32)', w * 2.2);
+                var col = v.deep ? 'rgba(64,26,88,.78)' : v.depth === 0 ? 'rgba(78,8,34,.96)' : v.depth === 1 ? 'rgba(104,14,44,.92)' : 'rgba(138,24,54,.86)';
+                seg(g, x0, y0, x1, y1, col, w);
+                if (v.depth < 3) seg(g, x0 - .4 * vs, y0 - .7 * vs, x1 - .4 * vs, y1 - .7 * vs, v.deep ? 'rgba(130,86,176,.26)' : 'rgba(204,74,90,.4)', w * .42);
+                if (v.depth < 3 && w / vs > 2.4) seg(g, x0 - .9 * vs, y0 - 1.3 * vs, x1 - .9 * vs, y1 - 1.3 * vs, 'rgba(255,208,208,.22)', w * .15);
+            }
+            if (m > v.dc) v.dc = m;
+        }
+    }
+
+    /* ---------------- the front edge of the flesh ---------------- */
+
+    function frontX(y, t, p) {
+        var amp = ss(p * 10);
+        var n = 70 * Math.sin(y * .006 + PH[0] + t * .3) + 45 * Math.sin(y * .013 + PH[1] - t * .23) + 25 * Math.sin(y * .031 + PH[2] + t * .5);
+        for (var i = 0; i < lumps.length; i++) {
+            var L = lumps[i], d = (y - L.y * vh) / (L.w * sc);
+            n -= L.m * sc * Math.exp(-d * d);
+        }
+        var g = (y - vh * .5) / (vh * .28);
+        var bl = vw * .3 * ss(p / .3) * (1 - ss((p - .4) / .45)) * Math.exp(-g * g);
+        return vw - bl - (vw * 1.12 + 300) * ss((p - .15) / .85) + n * amp;
+    }
+
+    /* ---------------- main frame ---------------- */
+
+    function frame(now) {
+        if (S.done) return;
+        requestAnimationFrame(frame);
+        var dt = Math.min(.05, (now - last) / 1000);
+        if (!(dt > 0)) dt = .016;
+        last = now;
+        var f = dt * 60;
+
+        /* if the device struggles, quietly lower the canvas resolution */
+        perf.ema += (dt - perf.ema) * .06; perf.n++;
+        if (perf.n > 50 && perf.ema > .027 && perf.lvl < 2) { perf.lvl++; setLevel(perf.lvl); perf.n = 0; perf.ema = .016; }
+        var lowFx = perf.lvl >= 1;
+
+        S.gt += dt; S.rt += dt; S.t += dt * (reduce ? .12 : 1);
+        var t = S.t, p = growth(S.gt), i, j, k;
+
+        /* ---- plug physics (heavy: the pointer travels far, the plug barely moves) ---- */
+        if (!S.popped) {
+            if (S.dragging) {
+                S.Mx += (S.tx - S.Mx) * Math.min(1, .22 * f); S.My += (S.ty - S.My) * Math.min(1, .22 * f);
+            } else {
+                var rm = S.snapQ * pMax * .3, a = 1 - Math.exp(-5 * dt);
+                S.Mx += (S.dirx * rm - S.Mx) * a; S.My += (S.diry * rm - S.My) * a;
+            }
+            var ml = Math.hypot(S.Mx, S.My);
+            S.q = ml / pMax;
+            var mag = dMax * Math.pow(clamp(S.q, 0, 1.05), .6);
+            S.Dx = ml > .5 ? S.Mx / ml * mag : 0; S.Dy = ml > .5 ? S.My / ml * mag : 0;
+            if (S.dragging && S.q > .04) { S.Dx += (Math.random() - .5) * S.q * 5; S.Dy += (Math.random() - .5) * S.q * 5; }
+            S.Dl = Math.hypot(S.Dx, S.Dy);
+            for (i = 0; i < K; i++) if (!strands[i].snapped && S.q >= strands[i].thr) snap(i);
+            if (S.q >= .995 && p > .97) pop();
+        }
+
+        var q = S.q, psc = 1 + .3 * q;
+        var tp = S.popped ? S.rt - S.popT : 0;
+
+        /* ---- hole ---- */
+        var R = 0, Rend = 0;
+        if (S.popped) {
+            Rend = Math.max(Math.hypot(S.Hx, S.Hy), Math.hypot(vw - S.Hx, S.Hy), Math.hypot(S.Hx, vh - S.Hy), Math.hypot(vw - S.Hx, vh - S.Hy)) * 1.15;
+            var r0 = pr * 1.5 * ss(tp / .9);
+            R = lerp(r0, Rend, Math.pow(ss((tp - 1.2) / 8), 1.6));
+            if (tp > 9.4) R = Rend;
+        }
+
+        auUpdate(dt, p, R, Rend, tp);
+
+        /* ---- drops / suction particles ---- */
+        for (i = drops.length - 1; i >= 0; i--) {
+            var dr = drops[i];
+            dr.l += dt; dr.vy += .35 * f; dr.vx *= Math.pow(.985, f);
+            dr.x += dr.vx * f; dr.y += dr.vy * f;
+            if (dr.l > dr.life || dr.y > vh + 20) drops.splice(i, 1);
+        }
+        if (S.popped && R > 20 && R < Rend * .9) {
+            for (i = 0; i < 3 && sucks.length < 140; i++) {
+                sucks.push({ a: Math.random() * TAU, r: R * (.7 + Math.random() * .3), va: .02 + Math.random() * .05, vr: .006 + Math.random() * .02, l: 0 });
+            }
+        }
+        for (i = sucks.length - 1; i >= 0; i--) {
+            var sk = sucks[i];
+            sk.a += sk.va * f * (1 + sk.l); sk.r *= Math.pow(1 - sk.vr * 2.4, f); sk.l += dt * .6;
+            if (sk.r < 4) sucks.splice(i, 1);
+        }
+
+        /* ---- the freed plug: swells a little, then drops out the bottom ---- */
+        if (S.popped) {
+            S.fx += S.fvx * f; S.fy += S.fvy * f; S.fvy += .35 * f;
+            S.fs = lerp(S.fs, (1 + .3 * S.q) * 1.4, 1 - Math.exp(-4 * dt));
+        }
+
+        /* ---- page: pushed, then drained (set directly, no document-wide style recalc) ---- */
+        if (!S.popped) {
+            S.push = vw > 880 ? p * Math.min(40, (vw - 850) / 2) : 0; S.tilt = p * .16;
+        } else {
+            dark.style.opacity = ss((tp - 1.2) / 6.5).toFixed(3);
+            if (tp > 8.6 && !S.doorShown) showDoor(false);
+        }
+        if (container) {
+            var tr = 'translate3d(' + (-S.push).toFixed(1) + 'px,0,0) rotate(' +
+                (S.tilt + (S.popped ? ss((tp - .5) / 6.5) * 620 : 0)).toFixed(2) + 'deg)' +
+                (S.popped ? ' scale(' + Math.max(.0005, 1 - ss((tp - .6) / 6.2)).toFixed(4) + ')' : '');
+            if (tr !== S.lastTr) { container.style.transform = tr; S.lastTr = tr; }
+        }
+
+        /* ---- draw ---- */
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, vw, vh);
+
+        if (S.popped && R >= Rend * .995 && tp > 9.4) {
+            canvas.style.display = 'none'; grip.style.display = 'none'; S.done = true; auStop();
+            return;
+        }
+
+        var heart = hb(t);
+        if (p >= .003) {
+            growVeins(S.gt * (22 / CFG.growSeconds));
+
+            /* flesh region: the advancing front, or the whole screen once covered */
+            var ny = Math.ceil((vh + 160) / 16) + 1, maxF = -1e9, region, front = null, covered = false;
+            if (p < .995) {
+                region = new Path2D(); front = new Path2D();
+                for (i = 0; i < ny; i++) {
+                    var yy = -80 + i * 16, xx = Math.min(frontX(yy, t, p), vw + 80);
+                    fxs[i] = xx; fys[i] = yy; if (xx > maxF) maxF = xx;
+                    if (i === 0) { region.moveTo(xx, yy); front.moveTo(xx, yy); } else { region.lineTo(xx, yy); front.lineTo(xx, yy); }
+                }
+                region.lineTo(vw + 80, vh + 80); region.lineTo(vw + 80, -80); region.closePath();
+                covered = maxF < -4;
+            } else covered = true;
+            if (covered) { front = null; region = fullRect; }
+
+            /* bruised skin on the page side of the front */
+            if (front && p < .97) {
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = 'rgba(64,8,38,.08)'; ctx.lineWidth = 70 * sc; ctx.stroke(front);
+                ctx.strokeStyle = 'rgba(70,8,40,.15)'; ctx.lineWidth = 28 * sc; ctx.stroke(front);
+                if (!lowFx) {
+                    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(28,4,12,.32)'; ctx.lineWidth = .9;
+                    for (i = 0; i < 28; i++) {
+                        var cr = creases[i], ci = Math.floor(cr.y * (ny - 1)), clen = cr.l * sc * (.4 + .6 * p) * (.5 + cr.o);
+                        if (fxs[ci] > vw - 4) continue;
+                        ctx.beginPath(); ctx.moveTo(fxs[ci], fys[ci]); ctx.lineTo(fxs[ci] - clen, fys[ci] + (cr.o - .5) * 24); ctx.stroke();
+                    }
+                }
+            }
+
+            /* torn hole */
+            var holePath = null, hxs, hys;
+            if (S.popped && R > 1) {
+                var HN = 72; hxs = new Float32Array(HN); hys = new Float32Array(HN);
+                for (i = 0; i < HN; i++) {
+                    var th = i / HN * TAU;
+                    var rr = R * (1 + .06 * Math.sin(3 * th + PH[0] + S.rt * .6) + .045 * Math.sin(7 * th + PH[1] - S.rt * .9) +
+                                  jag[(i * 96 / HN) | 0] * (.4 + .6 * ss(tp / 2)));
+                    hxs[i] = S.Hx + Math.cos(th) * rr; hys[i] = S.Hy + Math.sin(th) * rr;
+                }
+                holePath = smoothPath(hxs, hys, HN);
+            }
+
+            ctx.save();
+            if (!covered || holePath) {
+                var cp = new Path2D(); cp.addPath(region); if (holePath) cp.addPath(holePath);
+                ctx.clip(cp, holePath ? 'evenodd' : 'nonzero');
+            }
+
+            /* membrane: one cached image, drifting slightly */
+            ctx.drawImage(base, -8 + Math.sin(t * .3) * 6, -8 + Math.cos(t * .25) * 6, vw + 16, vh + 16);
+
+            /* thin, translucent skin at the advancing edge */
+            if (front && p < .97) {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 40 * sc; ctx.stroke(front);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            /* a few live swellings catch the light */
+            var nb = Math.min(4, bumps.length), bpos = [];
+            for (i = 0; i < nb; i++) {
+                var bu = bumps[i];
+                bpos.push({ x: bu.u * vw + Math.sin(t * bu.sp + bu.ph) * 14, y: bu.v * vh + Math.cos(t * bu.sp * .8 + bu.ph) * 14,
+                            r: bu.r * sc * (1 + .07 * Math.sin(t * bu.sp * 1.6 + bu.ph) + .05 * heart) });
+            }
+            if (!S.popped) bpos.push({ x: hx + S.Dx * .3, y: hy + S.Dy * .3, r: pr * (3.3 + S.q * 1.5) * (1 + .03 * heart) });
+            for (i = 0; i < bpos.length; i++) {
+                var b = bpos[i];
+                fillEll(b.x + b.r * .24, b.y + b.r * .3, b.r * 1.15, b.r * 1.15, [0, 'rgba(14,0,6,.5)', .6, 'rgba(14,0,6,.28)', 1, 'rgba(14,0,6,0)']);
+                fillEll(b.x, b.y, b.r, b.r, [0, 'rgba(186,74,86,.24)', .7, 'rgba(150,40,58,.1)', 1, 'rgba(120,24,44,0)']);
+                fillEll(b.x - b.r * .28, b.y - b.r * .34, b.r * .56, b.r * .42, [0, 'rgba(255,218,218,.36)', .5, 'rgba(255,200,200,.12)', 1, 'rgba(255,200,200,0)']);
+            }
+
+            /* pustules */
+            var step = lowFx ? 2 : 1;
+            for (i = 0; i < pust.length; i += step) {
+                var pu = pust[i], c = frac(t * pu.sp + pu.ph);
+                if (c < pu.pc) { spawnDrops(3, pu.u * vw, pu.v * vh, 2, 1, 1); if (p > .3) auSquirt(); }
+                pu.pc = c;
+                var pxx = pu.u * vw, pyy = pu.v * vh, rad = pu.r * sc * (.75 + .5 * ss(c / .9)) * (c > .96 ? .5 : 1);
+                ctx.fillStyle = 'rgba(70,10,20,.45)'; ctx.beginPath(); ctx.arc(pxx + 1.5, pyy + 2, rad * 1.25, 0, TAU); ctx.fill();
+                ctx.fillStyle = 'rgba(214,176,118,.78)'; ctx.beginPath(); ctx.arc(pxx, pyy, rad, 0, TAU); ctx.fill();
+                ctx.fillStyle = 'rgba(236,222,170,.55)'; ctx.beginPath(); ctx.arc(pxx - rad * .15, pyy - rad * .15, rad * .62, 0, TAU); ctx.fill();
+                ctx.strokeStyle = 'rgba(96,22,30,.7)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(pxx, pyy, rad, 0, TAU); ctx.stroke();
+                ctx.fillStyle = 'rgba(255,250,240,.7)'; ctx.beginPath(); ctx.arc(pxx - rad * .38, pyy - rad * .4, rad * .2, 0, TAU); ctx.fill();
+            }
+
+            /* the cork, deep in the membrane, and the tendons holding it */
+            var pv = ss((p - .5) / .4), lift = ss(q * 3);
+            if (!S.popped) {
+                var P = plugPos();
+                if (pv * (1 - lift) > .05) {
+                    drawPlug(P.x, P.y, psc, pv * (1 - lift) * .88);
+                    fillEll(P.x, P.y, pr * 1.7 * psc, pr * 1.7 * psc, [0, 'rgba(74,8,28,.3)', .8, 'rgba(74,8,28,.3)', 1, 'rgba(74,8,28,0)']);
+                }
+                if (q > .01) {
+                    fillEll(P.x, P.y, pr * 5.2, pr * 5.2, [0, 'rgba(244,176,176,' + (.42 * q) + ')', .45, 'rgba(226,140,150,' + (.2 * q) + ')', 1, 'rgba(226,140,150,0)']);
+                }
+                ctx.lineCap = 'round';
+                for (i = 0; i < K; i++) {
+                    var s = strands[i], ax = hx + Math.cos(s.a) * pr * s.ra, ay = hy + Math.sin(s.a) * pr * s.ra;
+                    if (!s.snapped) {
+                        var sx = P.x + Math.cos(s.a) * pr * psc * .92, sy = P.y + Math.sin(s.a) * pr * psc * .92;
+                        var mx = (sx + ax) / 2, my = (sy + ay) / 2, ddx = ax - sx, ddy = ay - sy, dl2 = Math.hypot(ddx, ddy) || 1;
+                        var sag = s.sg * pr * .9 * (1 - ss(q * 1.4));
+                        var qx = mx - ddy / dl2 * sag, qy = my + ddx / dl2 * sag;
+                        var tr2 = clamp(q / s.thr, 0, 1), w = s.w * sc * (1 - .55 * tr2) * pv;
+                        if (w < .3) continue;
+                        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(qx, qy, ax, ay);
+                        ctx.strokeStyle = 'rgba(36,3,12,.6)'; ctx.lineWidth = w + 3; ctx.stroke();
+                        ctx.strokeStyle = 'rgba(158,52,66,' + (.9 - .3 * tr2) + ')'; ctx.lineWidth = w; ctx.stroke();
+                        ctx.strokeStyle = 'rgba(255,205,205,' + (.2 + .3 * tr2) + ')'; ctx.lineWidth = w * .35; ctx.stroke();
+                    } else if (S.rt - s.snapT < .35) {
+                        var e = ss((S.rt - s.snapT) / .35);
+                        ctx.beginPath(); ctx.moveTo(lerp(s.sx, ax, e), lerp(s.sy, ay, e)); ctx.lineTo(ax, ay);
+                        ctx.strokeStyle = 'rgba(158,52,66,' + (1 - e) + ')'; ctx.lineWidth = s.w * sc * (1 - e) * .7; ctx.stroke();
+                    }
+                }
+            }
+
+            /* veins: one cached image, pulsing */
+            ctx.globalAlpha = .88 + .12 * heart;
+            ctx.drawImage(vcv, 0, 0, vw, vh);
+            ctx.globalAlpha = 1;
+
+            /* mucus hanging from the top edge */
+            ctx.lineCap = 'round';
+            for (i = 0; i < slimes.length; i++) {
+                var sl = slimes[i], cc = frac(t * sl.sp + sl.ph);
+                if (cc < sl.pc && !S.popped) spawnDrops(1, sl.u * vw, sl.len * sc, .2, 0, 0);
+                sl.pc = cc;
+                var len = sl.len * sc * (.25 + .75 * ss(cc / .85)), sxp = sl.u * vw + Math.sin(t * .6 + sl.ph) * 3;
+                ctx.strokeStyle = 'rgba(60,8,18,.4)'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(sxp + 1, -2); ctx.lineTo(sxp + 1.5, len); ctx.stroke();
+                ctx.strokeStyle = 'rgba(255,214,208,.34)'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(sxp, -2); ctx.lineTo(sxp, len); ctx.stroke();
+                var br = 4 * sc * (1 + .6 * ss(cc));
+                ctx.fillStyle = 'rgba(230,170,170,.4)'; ctx.beginPath(); ctx.ellipse(sxp, len + br, br * .8, br * 1.3, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = 'rgba(255,240,240,.7)'; ctx.beginPath(); ctx.arc(sxp - br * .25, len + br * .8, br * .22, 0, TAU); ctx.fill();
+            }
+
+            /* rim of the front */
+            if (front && p < .97) {
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = 'rgba(232,142,152,.1)'; ctx.lineWidth = 28 * sc; ctx.stroke(front);
+                ctx.strokeStyle = 'rgba(240,160,170,.17)'; ctx.lineWidth = 10 * sc; ctx.stroke(front);
+            }
+            /* rim of the hole: swollen, wet, torn */
+            if (holePath) {
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = 'rgba(170,56,72,.5)'; ctx.lineWidth = 34 * sc; ctx.stroke(holePath);
+                ctx.strokeStyle = 'rgba(244,170,176,.35)'; ctx.lineWidth = 9 * sc; ctx.stroke(holePath);
+                ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(24,2,10,.4)'; ctx.lineWidth = 1;
+                for (i = 0; i < 28; i++) {
+                    var ha = i / 28 * TAU + creases[i].o * .5, hr = R * (1.02 + jag[(i * 3) % 96] * .3);
+                    var cx1 = S.Hx + Math.cos(ha) * hr, cy1 = S.Hy + Math.sin(ha) * hr, cl = (22 + creases[i].l * .8) * sc;
+                    ctx.beginPath(); ctx.moveTo(cx1, cy1); ctx.lineTo(cx1 + Math.cos(ha) * cl, cy1 + Math.sin(ha) * cl); ctx.stroke();
+                }
+            }
+
+            /* wet sheen drifting across, heartbeat flush */
+            if (!lowFx) {
+                var bx0 = ((t * 55) % (vw + 600)) - 300;
+                var sg = ctx.createLinearGradient(bx0 - 130, 0, bx0 + 130, 0);
+                sg.addColorStop(0, 'rgba(255,225,225,0)'); sg.addColorStop(.5, 'rgba(255,225,225,.075)'); sg.addColorStop(1, 'rgba(255,225,225,0)');
+                ctx.fillStyle = sg; ctx.fillRect(bx0 - 130, 0, 260, vh);
+                if (heart > .15) { ctx.fillStyle = 'rgba(150,10,30,' + (.06 * heart) + ')'; ctx.fillRect(0, 0, vw, vh); }
+            }
+
+            ctx.restore();
+
+            /* dark seam at the front edge */
+            if (front && p < .97) {
+                ctx.strokeStyle = 'rgba(30,2,10,.75)'; ctx.lineWidth = 2; ctx.stroke(front);
+            }
+
+            /* inside the hole: the swirl */
+            if (holePath) {
+                ctx.strokeStyle = 'rgba(30,2,10,.9)'; ctx.lineWidth = 3; ctx.stroke(holePath);
+                ctx.save(); ctx.clip(holePath);
+                ctx.lineCap = 'round';
+                for (j = 0; j < 12; j++) {
+                    var a0 = j / 12 * TAU + S.rt * (1.5 + ss(tp / 4) * 5);
+                    ctx.strokeStyle = 'rgba(' + (j % 2 ? '140,16,38' : '40,4,14') + ',.3)'; ctx.lineWidth = 2 + (j % 3) * 3;
+                    ctx.beginPath();
+                    for (k = 0; k < 10; k++) {
+                        var rk = R * (.08 + .9 * k / 9), tk = a0 + (1 - k / 9) * 2.6;
+                        var sx2 = S.Hx + Math.cos(tk) * rk, sy2 = S.Hy + Math.sin(tk) * rk;
+                        if (k === 0) ctx.moveTo(sx2, sy2); else ctx.lineTo(sx2, sy2);
+                    }
+                    ctx.stroke();
+                }
+                for (j = 0; j < sucks.length; j++) {
+                    var su = sucks[j];
+                    ctx.fillStyle = 'rgba(150,24,44,' + clamp(.8 - su.l * .3, .1, .8) + ')';
+                    ctx.beginPath(); ctx.ellipse(S.Hx + Math.cos(su.a) * su.r, S.Hy + Math.sin(su.a) * su.r, 5 * sc, 2.2 * sc, su.a + 1.57, 0, TAU); ctx.fill();
+                }
+                var core = ctx.createRadialGradient(S.Hx, S.Hy, 0, S.Hx, S.Hy, Math.max(10, R * .45));
+                core.addColorStop(0, 'rgba(0,0,0,' + (.85 * ss(tp / 1.5)) + ')'); core.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = core; ctx.fillRect(S.Hx - R, S.Hy - R, R * 2, R * 2);
+                ctx.restore();
+            }
+
+            /* the cork, lifted out of the membrane (after the pop it never fades,
+               it just falls out of the bottom of the screen) */
+            if (!S.popped) {
+                var P2 = plugPos();
+                drawPlug(P2.x, P2.y, psc, pv * lift);
+            } else if (S.fy < vh + pr * 4) {
+                drawPlug(S.fx, S.fy, S.fs, 1);
+            }
+        }
+
+        /* fluid */
+        for (i = 0; i < drops.length; i++) {
+            var q2 = drops[i], al = 1 - q2.l / q2.life;
+            ctx.fillStyle = q2.c ? 'rgba(214,190,120,' + (.75 * al) + ')' : 'rgba(150,26,48,' + (.78 * al) + ')';
+            ctx.beginPath(); ctx.ellipse(q2.x, q2.y, q2.s * .8, q2.s * (1 + Math.min(2, Math.abs(q2.vy) * .15)), 0, 0, TAU); ctx.fill();
+        }
+
+        /* the grab area is centred on the cork itself */
+        if (!S.popped) {
+            var P3 = plugPos();
+            grip.classList.toggle('live', p >= .985);
+            grip.style.transform = 'translate3d(' + P3.x.toFixed(1) + 'px,' + P3.y.toFixed(1) + 'px,0)';
+        }
+    }
+
+    /* ---------------- flesh audio (procedural, Web Audio) ----------------
+       bed       : wet low rumble that swells with how fast the flesh is spreading
+       squelches : random wet smacks, more of them the faster it spreads
+       heartbeat : a lub-dub on every pulse of the tissue
+       tendons   : creak and crackle while the cork is being pulled
+       snaps     : each tendon tearing, then the big wet pop
+       suction   : the draining whirl as the hole opens
+       ---------------------------------------------------------------- */
+
+    var AU = null;
+
+    function auInit() {
+        var SA = window.SynAudio, A = SA && SA.ctx(true);
+        if (!A) return;
+
+        var out = A.createGain(), comp = A.createDynamicsCompressor();
+        out.gain.value = 0;
+        comp.threshold.value = -18; comp.ratio.value = 6;
+        out.connect(comp); comp.connect(A.destination);
+
+        var len = A.sampleRate * 3, white = A.createBuffer(1, len, A.sampleRate), brown = A.createBuffer(1, len, A.sampleRate);
+        var w = white.getChannelData(0), br = brown.getChannelData(0), lastB = 0, i, x;
+        for (i = 0; i < len; i++) { x = Math.random() * 2 - 1; w[i] = x; lastB = (lastB + .02 * x) / 1.02; br[i] = lastB * 3.5; }
+
+        var nodes = [];
+        function loop(buf) { var s = A.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); nodes.push(s); return s; }
+        function filt(type, f, q) { var n = A.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q || 1; return n; }
+        function gain(v) { var g = A.createGain(); g.gain.value = v; return g; }
+
+        /* bed */
+        var bedLP = filt('lowpass', 100), bedG = gain(0);
+        loop(brown).connect(bedLP); bedLP.connect(bedG); bedG.connect(out);
+
+        /* wet movement, its colour wobbling slowly */
+        var wetBP = filt('bandpass', 600, 3), wetG = gain(0);
+        var lfo = A.createOscillator(), lfoG = gain(260);
+        lfo.frequency.value = 5.5; lfo.connect(lfoG); lfoG.connect(wetBP.frequency); lfo.start(); nodes.push(lfo);
+        loop(white).connect(wetBP); wetBP.connect(wetG); wetG.connect(out);
+
+        /* tendon creak: two detuned saws beating against each other */
+        var cLP = filt('lowpass', 240), cG = gain(0);
+        var cOsc = A.createOscillator(), cOsc2 = A.createOscillator();
+        cOsc.type = 'sawtooth'; cOsc2.type = 'sawtooth'; cOsc.frequency.value = 44; cOsc2.frequency.value = 46;
+        cOsc.connect(cLP); cOsc2.connect(cLP); cLP.connect(cG); cG.connect(out);
+        cOsc.start(); cOsc2.start(); nodes.push(cOsc, cOsc2);
+
+        /* suction */
+        var sBP = filt('bandpass', 300, 1.4), sG = gain(0);
+        loop(white).connect(sBP); sBP.connect(sG); sG.connect(out);
+
+        AU = { A: A, out: out, white: white, nodes: nodes, bedLP: bedLP, bedG: bedG, wetBP: wetBP, wetG: wetG,
+               cG: cG, cOsc: cOsc, cOsc2: cOsc2, sBP: sBP, sG: sG,
+               lp: 0, hp: 0, sq: 0, lastSq: 0, done: false };
+    }
+
+    function auBurst(f0, f1, d, v, q, delay) {
+        if (!AU) return;
+        var A = AU.A, t = A.currentTime + (delay || 0);
+        var s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain();
+        s.buffer = AU.white; f.type = 'bandpass'; f.Q.value = q || 2;
+        f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d);
+        s.connect(f); f.connect(g); g.connect(AU.out);
+        s.start(t, Math.random() * 2, d + .05);
+    }
+
+    function auThump(f0, f1, d, v, delay) {
+        if (!AU) return;
+        var A = AU.A, t = A.currentTime + (delay || 0), o = A.createOscillator(), g = A.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + d);
+        o.connect(g); g.connect(AU.out); o.start(t); o.stop(t + d + .05);
+    }
+
+    function auSquirt() {
+        if (!AU) return;
+        var t = AU.A.currentTime;
+        if (t - AU.lastSq < .15) return;
+        AU.lastSq = t;
+        auBurst(1400 + Math.random() * 900, 260, .09 + Math.random() * .08, .16, 5);
+        auThump(180, 70, .08, .12);
+    }
+
+    function auSnap() {
+        auBurst(3000, 500, .1, .35, 2);
+        auThump(120, 44, .2, .35);
+        auBurst(500, 120, .25, .22, 1.5);
+    }
+
+    function auPop() {
+        auThump(95, 24, 1, .95);
+        auThump(48, 20, 1.6, .6, .05);
+        auBurst(2200, 140, .8, .8, 1.1);
+        auBurst(700, 70, 1.4, .5, .8);
+    }
+
+    function auUpdate(dt, p, R, Rend, tp) {
+        if (!AU || AU.done) return;
+        var A = AU.A, now = A.currentTime, popped = S.popped, q = S.q;
+
+        var dp = (p - AU.lp) / Math.max(dt, .001); AU.lp = p;
+        var gr = clamp(dp * 1.8, 0, .6);                       // how fast the flesh is spreading
+        var tense = (!popped && S.dragging) ? q : 0;           // how hard the cork is being pulled
+        var live = p > .003 ? 1 : 0;
+        var fade = popped ? 1 - ss((tp - 5) / 4) : 1;
+
+        AU.out.gain.setTargetAtTime(fade, now, .25);
+
+        AU.bedG.gain.setTargetAtTime(live * (.05 + gr * .95 + (popped ? .12 : 0)), now, .2);
+        AU.bedLP.frequency.setTargetAtTime(80 + gr * 520 + q * 120, now, .2);
+        AU.wetG.gain.setTargetAtTime(live * (gr * .4 + tense * .1), now, .15);
+        AU.wetBP.frequency.setTargetAtTime(450 + gr * 900, now, .2);
+
+        AU.sq -= dt;
+        if (live && gr > .04 && AU.sq <= 0) {
+            auBurst(260 + Math.random() * 520, 80 + Math.random() * 90, .16 + Math.random() * .22, .14 + gr * .35, 4 + Math.random() * 3);
+            AU.sq = (.10 + Math.random() * .35) / (gr * 3 + .25);
+        }
+
+        var h = hb(S.t);
+        if (h > .3 && AU.hp <= .3 && p > .04) {
+            var hv = .45 * ss(p / .35) * fade;
+            auThump(62, 33, .3, hv);
+            auThump(50, 30, .34, hv * .7, .21);
+            auBurst(260, 70, .14, hv * .35, 1);
+        }
+        AU.hp = h;
+
+        AU.cG.gain.setTargetAtTime(tense * .2, now, .08);
+        AU.cOsc.frequency.setTargetAtTime(44 + q * 120, now, .1);
+        AU.cOsc2.frequency.setTargetAtTime(46 + q * 126, now, .1);
+        if (tense > .05 && Math.random() < .05 * tense * dt * 60) {
+            auBurst(1800 + Math.random() * 1200, 300, .05, .16 + tense * .2, 6);
+        }
+
+        var sv = popped ? .6 * ss(tp / 2) * (1 - ss((tp - 8) / 2)) : 0;
+        var rr = popped ? clamp(R / Math.max(1, Rend), 0, 1) : 0;
+        AU.sG.gain.setTargetAtTime(sv, now, .2);
+        AU.sBP.frequency.setTargetAtTime(180 + rr * 900 + Math.sin(S.rt * 3) * 60, now, .1);
+    }
+
+    function auStop() {
+        if (!AU || AU.done) return;
+        AU.done = true;
+        var a = AU;
+        a.out.gain.setTargetAtTime(0, a.A.currentTime, .3);
+        setTimeout(function () {
+            for (var i = 0; i < a.nodes.length; i++) { try { a.nodes[i].stop(); } catch (e) { /* ignore */ } }
+        }, 1800);
+    }
+
+
+    /* ---------------- public entry ---------------- */
+
+    function emerge(opts) {
+        if (started) return;
+        started = true;
+        opts = opts || {};
+        var r = mulberry(CFG.seed), i;
+        for (i = 0; i < 4; i++) PH.push(r() * TAU);
+        for (i = 0; i < 6; i++) lumps.push({ y: r(), w: 60 + r() * 90, m: 40 + r() * 80 });
+        for (i = 0; i < 15; i++) bumps.push({ u: r(), v: r(), r: 70 + r() * 130, ph: r() * TAU, sp: .15 + r() * .35 });
+        for (i = 0; i < 30; i++) pust.push({ u: r(), v: r(), r: 4 + r() * 10, ph: r(), sp: .04 + r() * .06, pc: 0 });
+        for (i = 0; i < 70; i++) hairs.push({ u: r(), v: r(), a: r() * TAU, l: 10 + r() * 18, c: (r() - .5) * 8, ph: r() * TAU });
+        for (i = 0; i < 9; i++) slimes.push({ u: .05 + r() * .9, len: 90 + r() * 230, ph: r(), sp: .05 + r() * .06, pc: 0 });
+        for (i = 0; i < 46; i++) creases.push({ y: r(), l: 20 + r() * 70, o: r() });
+        for (i = 0; i < 14; i++) rust.push({ x: r(), y: r(), r: 1 + r() * 3.5, c: r() < .5 });
+        for (i = 0; i < 130; i++) speck.push({ a: r() * TAU, d: Math.sqrt(r()) * 43, r: .6 + r() * 1.9, k: r() });
+        for (i = 0; i < 96; i++) { var jv = r(); jag.push(jv > .85 ? jv * .18 : jv * .03); }
+        for (i = 0; i < K; i++) {
+            strands.push({ a: i / K * TAU + (r() - .5) * .18, ra: 2.1 + r() * 1.3, thr: .42 + r() * .54,
+                           w: 5 + r() * 4, sg: (r() - .5) * 1.1, snapped: false, snapT: 0, sx: 0, sy: 0 });
+        }
+        S = { t: 0, rt: 0, gt: (opts.instant || reduce) ? CFG.growSeconds + 12 : 0,
+              Dx: 0, Dy: 0, Mx: 0, My: 0, tx: 0, ty: 0, Dl: 0, q: 0, dirx: 0, diry: -1, snapQ: 0, dragging: false,
+              popped: false, popT: 0, Hx: 0, Hy: 0, fx: 0, fy: 0, fvx: 0, fvy: 0, fs: 1,
+              done: false, doorShown: false, push: 0, tilt: 0, lastTr: '' };
+
+        if (opts.extracted) {
+            /* the plug was already pulled: nothing but the door remains */
+            S.done = true;
+            container = document.querySelector('.site-container');
+            dark = document.createElement('div'); dark.id = 'synBioDark'; document.body.appendChild(dark);
+            document.documentElement.classList.add('syn-bio-active');
+            document.documentElement.style.overflow = 'hidden';
+            showDoor(true);
+            return;
+        }
+
+        vessels = buildVeins(r);
+        tex = makeTex();
+        buildDom();
+        texPat = ctx.createPattern(tex, 'repeat');
+        geom();
+        bakePlug();
+        auInit();
+        last = performance.now();
+        requestAnimationFrame(frame);
+    }
+
+    window.SynopticsBiology = { emerge: emerge };
+})();
+
+</script>
+<script>
+/* guestbook.js */
+
+(function () {
+    'use strict';
+
+    var synEntryForm = document.getElementById("synEntryForm");
+    var synEntryList = document.getElementById("synEntryList");
+    var synEntryStatus = document.getElementById("synEntryStatus");
+
+    var STORAGE_KEY = "synopticsGuestbook";
+    var SEQ_KEY = "synopticsGuestbookSequence";
+    var MAX_ENTRIES = 200;
+
+
+    /* ---------- safe storage (falls back to memory if blocked) ---------- */
+
+    var memory = {};
+
+    function store(key, value) {
+        try { localStorage.setItem(key, value); } catch (e) { memory[key] = value; }
+    }
+
+    function fetchStored(key) {
+        try {
+            var v = localStorage.getItem(key);
+            if (v !== null) return v;
+        } catch (e) { /* ignore */ }
+        return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
+    }
+
+
+    /* ---------- guestbook entries ---------- */
+
+    function readEntries() {
+        var raw = [];
+        try {
+            raw = JSON.parse(fetchStored(STORAGE_KEY) || "[]");
+        } catch (e) {
+            raw = [];
+        }
+        if (!Array.isArray(raw)) return [];
+
+        return raw.filter(function (e) {
+            return e && typeof e.name === "string" && typeof e.message === "string";
+        }).map(function (e) {
+            return {
+                name: e.name.slice(0, 40),
+                message: e.message.slice(0, 300),
+                date: typeof e.date === "string" ? e.date.slice(0, 20) : ""
+            };
+        }).slice(-MAX_ENTRIES);
+    }
+
+    function buildEntry(entry) {
+        var container = document.createElement("div");
+        container.className = "guest-entry local-entry";
+
+        var name = document.createElement("strong");
+        name.textContent = entry.name;
+
+        var message = document.createElement("p");
+        message.textContent = entry.message;
+
+        var date = document.createElement("small");
+        date.textContent = entry.date;
+
+        container.appendChild(name);
+        container.appendChild(message);
+        container.appendChild(date);
+        return container;
+    }
+
+    function loadGuestbook() {
+        if (!synEntryList) return;
+
+        // remove anything previously rendered from storage so nothing duplicates
+        var old = synEntryList.querySelectorAll(".local-entry");
+        for (var i = 0; i < old.length; i++) old[i].remove();
+
+        readEntries().forEach(function (entry) {
+            synEntryList.appendChild(buildEntry(entry));
+        });
+    }
+
+    function today() {
+        var d = new Date();
+        function p(n) { return (n < 10 ? "0" : "") + n; }
+        return p(d.getMonth() + 1) + "/" + p(d.getDate()) + "/" + d.getFullYear();
+    }
+
+    if (synEntryForm) {
+        synEntryForm.addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            var name = document.getElementById("synVisitorName").value.trim().slice(0, 40);
+            var message = document.getElementById("synVisitorMessage").value.trim().slice(0, 300);
+
+            if (!name || !message) return;
+
+            var entries = readEntries();
+            var newEntry = { name: name, message: message, date: today() };
+
+            entries.push(newEntry);
+            entries = entries.slice(-MAX_ENTRIES);
+            store(STORAGE_KEY, JSON.stringify(entries));
+
+            synEntryList.appendChild(buildEntry(newEntry));
+
+            synEntryForm.reset();
+            synEntryStatus.textContent = "ENTRY RECEIVED. THANK YOU FOR VISITING.";
+        });
+    }
+
+    loadGuestbook();
+
+
+    /* ---------- hidden sequence ----------
+       Hotspots are elements with data-hs="1", "2" or "3" (the correct
+       order). data-hs="0" marks decoys. Any decoy, or a correct hotspot
+       out of order, resets progress. Clicking anywhere else does nothing. */
+
+    var state = { step: 0, extracted: false };
+
+    function readState() {
+        try {
+            var o = JSON.parse(fetchStored(SEQ_KEY) || "null");
+            if (o && typeof o === "object") {
+                var s = parseInt(o.step, 10);
+                state.step = (s >= 0 && s <= 3) ? s : 0;
+                state.extracted = state.step === 3 && !!o.extracted;
+            }
+        } catch (e) { /* ignore */ }
+    }
+
+    function saveState() {
+        /* progress lives only until the page is refreshed */
+    }
+
+    function manifest(instant) {
+        if (window.SynopticsBiology) {
+            window.SynopticsBiology.emerge({ instant: !!instant, extracted: state.extracted });
+        }
+    }
+
+    function paintMarks() {
+        var marks = document.querySelectorAll("#synMarks .syn-mark");
+        for (var i = 0; i < marks.length; i++) {
+            marks[i].textContent = i < state.step ? "[x]" : "[ ]";
+            marks[i].className = i < state.step ? "syn-mark on" : "syn-mark";
+        }
+    }
+
+    // every visit starts fresh: clear anything saved by earlier versions
+    try { localStorage.removeItem(SEQ_KEY); } catch (e) { /* ignore */ }
+    delete memory[SEQ_KEY];
+    paintMarks();
+
+
+    /* ---------- audio (created on first click, so no autoplay block) ---------- */
+
+    var tone = window.SynAudio.tone, noise = window.SynAudio.noise;
+
+    var SND = {
+        clunk:   function () { tone(95, 30, .55, .8, 'square'); tone(55, 24, .8, .6); noise(.12, .6, 1100); noise(.05, .4, 3200); },
+        thud:    function () { tone(70, 28, .6, .9); noise(.25, .6, 300); },
+        motor:   function (d) {
+                     tone(46, 64, d, .2, 'sawtooth'); tone(92, 118, d, .05, 'square');
+                     var n = Math.round(d * 9);
+                     for (var i = 0; i < n; i++) setTimeout(function () { noise(.02, .22, 2600); }, i * (d * 1000 / n));
+                 },
+        bolt:    function () { tone(150, 55, .2, .4, 'square'); noise(.05, .45, 2200); },
+        dial:    function () {
+                     [[0, 12, 48], [850, 10, 48], [1550, 9, 52]].forEach(function (r) {
+                         for (var i = 0; i < r[1]; i++) setTimeout(function () {
+                             noise(.015, .2, 3600 + Math.random() * 600); tone(1900, 1500, .02, .05, 'square');
+                         }, r[0] + i * r[2]);
+                     });
+                 },
+        winch:   function (d) {
+                     tone(55, 85, d, .16, 'sawtooth');
+                     var n = Math.round(d * 14);
+                     for (var i = 0; i < n; i++) setTimeout(function () { noise(.02, .25, 2200); }, i * (d * 1000 / n));
+                 },
+        alarm:   function () { [0, 300, 600].forEach(function (ms) { setTimeout(function () { tone(880, 870, .2, .14, 'square'); }, ms); }); },
+        release: function () { tone(130, 38, .55, .5, 'square'); noise(.2, .45, 800); noise(.5, .15, 2400); },
+        strain:  function () { tone(40, 88, 2.8, .24, 'sawtooth'); tone(80, 150, 2.8, .05, 'square'); },
+        rumble:  function (d) {
+                     tone(34, 52, d, .4, 'sawtooth');
+                     var n = Math.round(d * 8);
+                     for (var i = 0; i < n; i++) setTimeout(function () { noise(.12, .55, 140 + Math.random() * 260); }, i * (d * 1000 / n));
+                 },
+        snap:    function () { noise(.4, .9, 3600); tone(320, 50, .35, .55, 'square'); noise(.2, .7, 1200); },
+        fling:   function () { noise(.75, .4, 600); tone(220, 60, .75, .25, 'sawtooth'); },
+        lift:    function () { tone(55, 32, 2.4, .5, 'sawtooth'); noise(2.2, .3, 380); }
+    };
+
+
+    /* ---------- vault doors, built here ---------- */
+
+    function vaultSVG(n) {
+        var s = '<svg class="vsvg" viewBox="-60 -60 120 120" aria-hidden="true">', k, a, i, t, x, y;
+
+        /* frame ring, sockets for the bolts */
+        s += '<circle r="58" fill="url(#synVFrame)" stroke="#0b0907" stroke-width="2"/>';
+        s += '<circle r="56" fill="none" stroke="#b08d3c" stroke-width="1.3" opacity=".75"/>';
+        s += '<circle r="40" fill="none" stroke="#0b0907" stroke-width="3" opacity=".6"/>';
+        for (k = 0; k < 8; k++) {
+            s += '<g transform="rotate(' + (k * 45) + ')"><rect x="42" y="-5.5" width="14" height="11" rx="1.5" fill="#050302" stroke="#5a5249" stroke-width="1"/></g>';
+        }
+
+        /* eight radial bolts (retracted: only a stub shows past the door edge) */
+        for (k = 0; k < 8; k++) {
+            s += '<g transform="rotate(' + (k * 45) + ')"><g class="vb" style="transition-delay:' + (k * .1).toFixed(2) + 's">' +
+                '<rect x="18" y="-4.6" width="24" height="9.2" rx="1.4" fill="url(#synVBolt)" stroke="#0b0907" stroke-width="1"/>' +
+                '<path d="M24 -4.6V4.6M28 -4.6V4.6M32 -4.6V4.6" stroke="rgba(0,0,0,.4)" stroke-width="1"/>' +
+                '<rect x="18.5" y="-4.1" width="23" height="2" fill="rgba(255,255,255,.3)"/></g></g>';
+        }
+
+        /* the door itself */
+        s += '<circle r="38" fill="url(#synVDoor)" stroke="#0b0907" stroke-width="2"/>';
+        s += '<circle r="35.5" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1"/>';
+        s += '<circle r="31" fill="none" stroke="#b08d3c" stroke-width="1.2" opacity=".8"/>';
+        for (i = 0; i < 16; i++) {
+            t = i * Math.PI / 8;
+            s += '<circle cx="' + (Math.cos(t) * 33.3).toFixed(2) + '" cy="' + (Math.sin(t) * 33.3).toFixed(2) + '" r="1.25" fill="#a39a8e" stroke="#0b0907" stroke-width=".6"/>';
+        }
+
+        /* handwheel: ring, six spokes, six knobs */
+        s += '<g class="vw">';
+        s += '<circle r="24" fill="none" stroke="#0b0907" stroke-width="6.2"/>';
+        s += '<circle r="24" fill="none" stroke="#8a8177" stroke-width="4.2"/>';
+        s += '<circle r="22.6" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1"/>';
+        for (i = 0; i < 6; i++) {
+            t = i * Math.PI / 3;
+            x = Math.cos(t) * 24; y = Math.sin(t) * 24;
+            s += '<line x1="0" y1="0" x2="' + x.toFixed(2) + '" y2="' + y.toFixed(2) + '" stroke="#0b0907" stroke-width="5"/>';
+            s += '<line x1="0" y1="0" x2="' + x.toFixed(2) + '" y2="' + y.toFixed(2) + '" stroke="#7d7469" stroke-width="3"/>';
+            s += '<circle cx="' + (Math.cos(t) * 27.4).toFixed(2) + '" cy="' + (Math.sin(t) * 27.4).toFixed(2) + '" r="3.4" fill="url(#synVBolt)" stroke="#0b0907" stroke-width="1"/>';
+        }
+        s += '</g>';
+
+        /* combination dial */
+        s += '<g class="vd"><circle r="13.5" fill="#181410" stroke="#b08d3c" stroke-width="1.4"/>';
+        for (i = 0; i < 24; i++) {
+            t = i * Math.PI / 12;
+            var r1 = (i % 4 === 0) ? 8.4 : 10;
+            s += '<line x1="' + (Math.cos(t) * r1).toFixed(2) + '" y1="' + (Math.sin(t) * r1).toFixed(2) +
+                '" x2="' + (Math.cos(t) * 12.2).toFixed(2) + '" y2="' + (Math.sin(t) * 12.2).toFixed(2) +
+                '" stroke="' + (i % 4 === 0 ? '#e4cb86' : '#cfc6b8') + '" stroke-width=".9"/>';
+        }
+        s += '<circle r="6" fill="url(#synVDoor)" stroke="#0b0907" stroke-width=".8"/><circle r="1.6" fill="#0b0907"/></g>';
+        s += '<path d="M0 -14.4L-3 -19.6H3Z" fill="#c0402c" stroke="#0b0907" stroke-width=".7"/>';
+
+        /* lamp and numeral */
+        s += '<circle cx="44.3" cy="18.4" r="4.8" fill="none" stroke="#b08d3c" stroke-width=".9"/>';
+        s += '<circle class="lamp" cx="44.3" cy="18.4" r="3.4" stroke="#0b0907" stroke-width="1"/>';
+        s += '<text x="-44.3" y="21.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#b08d3c" font-family="Courier New,monospace">' + ['I', 'II', 'III'][n] + '</text>';
+        return s + '</svg>';
+    }
+
+    var gate = document.getElementById('synGate'),
+        chain = document.getElementById('synChain'),
+        chainEnd = document.getElementById('synChainEnd'),
+        wrap = document.querySelector('.site-container'),
+        busy = false,
+        eng = [false, false, false],
+        lks = [];
+
+    for (var u = 0; u < 3; u++) {
+        var lk = document.createElement('div');
+        lk.className = 'lk';
+        lk.innerHTML = vaultSVG(u);
+        gate.appendChild(lk);
+        lks.push(lk);
+    }
+
+    /* chain links: a tile of one face-on link and one edge-on link, repeated */
+    var tile = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="46" viewBox="0 0 24 46">' +
+        '<rect x="4" y="1" width="16" height="28" rx="8" fill="none" stroke="#0b0907" stroke-width="6"/>' +
+        '<rect x="4" y="1" width="16" height="28" rx="8" fill="none" stroke="#8a8177" stroke-width="4"/>' +
+        '<rect x="9" y="22" width="6" height="26" rx="3" fill="#6a6258" stroke="#0b0907" stroke-width="1.2"/>' +
+        '<rect x="10.5" y="24" width="1.6" height="22" fill="rgba(255,255,255,.3)"/></svg>';
+    chain.style.backgroundImage = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(tile) + '")';
+
+    chainEnd.innerHTML = '<svg viewBox="0 0 44 52" width="100%" height="100%" aria-hidden="true">' +
+        '<path d="M12 24V11a10 10 0 0 1 20 0v13" fill="none" stroke="#0b0907" stroke-width="7" stroke-linecap="round"/>' +
+        '<path d="M12 24V11a10 10 0 0 1 20 0v13" fill="none" stroke="#9a9185" stroke-width="4.2" stroke-linecap="round"/>' +
+        '<rect x="3" y="22" width="38" height="28" rx="4" fill="url(#synVBolt)" stroke="#0b0907" stroke-width="2"/>' +
+        '<circle cx="9" cy="28" r="2" fill="#2a2521"/><circle cx="35" cy="28" r="2" fill="#2a2521"/>' +
+        '<circle cx="9" cy="44" r="2" fill="#2a2521"/><circle cx="35" cy="44" r="2" fill="#2a2521"/>' +
+        '<rect x="15" y="31" width="14" height="10" rx="2" fill="#0b0907"/></svg>';
+
+    setTimeout(function () { gate.classList.add('in'); }, 600);
+    setTimeout(function () { chain.classList.add('in'); chainEnd.classList.add('in'); }, 1500);
+
+    function eachLk(op, cls) { for (var i = 0; i < 3; i++) lks[i].classList[op](cls); }
+
+
+    /* ---------- motion helpers ---------- */
+
+    function tween(ms, fn, done) {
+        var t0 = null;
+        function step(now) {
+            if (t0 === null) t0 = now;
+            var t = Math.min(1, (now - t0) / ms);
+            fn(t);
+            if (t < 1) requestAnimationFrame(step); else if (done) done();
+        }
+        requestAnimationFrame(step);
+    }
+    function eio(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+    /* an impact: the page is displaced, then rings back to rest */
+    function bump(A, ms, done) {
+        tween(ms, function (t) {
+            wrap.style.translate = '0 ' + (A * Math.exp(-5 * t) * Math.cos(t * Math.PI * 3)).toFixed(2) + 'px';
+        }, function () { wrap.style.translate = ''; if (done) done(); });
+    }
+
+    /* scroll control: the chain, and a lock on the user while a sequence runs */
+    var locked = false, holdY = 0, lastProg = 0;
+    function curY() { return window.pageYOffset || document.documentElement.scrollTop || 0; }
+    function maxY() { return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); }
+    function setY(y) { holdY = y; lastProg = performance.now(); window.scrollTo(0, y); }
+    function lockScroll(y) { locked = true; holdY = y; document.documentElement.style.scrollBehavior = 'auto'; }
+    function unlockScroll() { locked = false; document.documentElement.style.scrollBehavior = ''; }
+    function chainPos() { chain.style.backgroundPositionY = curY().toFixed(1) + 'px'; }
+
+    function noScroll(e) { if (locked) e.preventDefault(); }
+    window.addEventListener('wheel', noScroll, { passive: false });
+    window.addEventListener('touchmove', noScroll, { passive: false });
+    window.addEventListener('keydown', function (e) {
+        if (!locked) return;
+        var tg = e.target && e.target.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA') return;
+        if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar'].indexOf(e.key) > -1) e.preventDefault();
+    });
+    window.addEventListener('scroll', function () {
+        chainPos();   // links pay out as you scroll down, and run back into the vault as you are reeled up
+        if (locked && performance.now() - lastProg > 90 && Math.abs(curY() - holdY) > 2) window.scrollTo(0, holdY);
+    }, { passive: true });
+    chainPos();
+
+
+    /* ---------- the sequences ---------- */
+
+    /* the chain goes taut and winds the user back up to the vault */
+    function reel(done) {
+        var y0 = curY();
+        if (y0 < 8) { done(); return; }
+        var dur = Math.min(2800, Math.max(1200, 900 + y0 * .5));
+        lockScroll(y0);
+        chain.classList.add('taut'); eachLk('add', 'strain');
+        SND.winch(dur / 1000);
+        tween(dur, function (t) { setY(y0 * (1 - eio(t))); }, function () {
+            setY(0);
+            chain.classList.remove('taut'); eachLk('remove', 'strain');
+            SND.thud();
+            bump(8, 700, done);
+        });
+    }
+
+    /* dial turns, handwheel turns, eight bolts shoot out one by one, the lamp lights */
+    function engage(i, onSlam, onDone) {
+        var lk = lks[i], k;
+        eng[i] = true;
+        lockScroll(curY());
+        lk.classList.remove('fast', 'lit');
+        lk.classList.add('dialing'); SND.dial();
+        setTimeout(function () { lk.classList.remove('dialing'); lk.classList.add('wheel'); SND.motor(1.3); }, 2000);
+        setTimeout(function () {
+            lk.classList.add('bolts');
+            for (k = 0; k < 8; k++) setTimeout(SND.bolt, k * 100 + 480);
+        }, 2500);
+        setTimeout(function () { lk.classList.add('lit', 'slam'); SND.clunk(); if (onSlam) onSlam(); }, 2500 + 700 + 560);
+        setTimeout(function () { lk.classList.remove('slam'); if (onDone) onDone(); }, 2500 + 700 + 560 + 600);
+    }
+
+    function release(i) {
+        var lk = lks[i];
+        eng[i] = false;
+        lk.classList.add('fast');
+        lk.classList.remove('dialing', 'wheel', 'bolts', 'lit');
+    }
+
+    function fail() {
+        busy = true;
+        SND.alarm(); SND.release();
+        gate.classList.add('alarm');
+        for (var i = 0; i < 3; i++) if (eng[i]) release(i);
+        setTimeout(function () { SND.thud(); bump(10, 800); }, 350);
+        setTimeout(function () { gate.classList.remove('alarm'); busy = false; }, 1900);
+    }
+
+    /* the last lock: the page is SHAKEN violently, then the user is thrown down the page */
+    function finale() {
+        busy = true;
+        lockScroll(0);
+        SND.strain(); SND.rumble(2.8);
+        chain.classList.add('taut', 'violent');
+        eachLk('add', 'strain');
+        gate.classList.add('alarm', 'long');
+        tween(2800, function (t) {
+            var a = 2 + 24 * t * t;
+            var rx = (Math.random() * 2 - 1) * a, ry = (Math.random() * 2 - 1) * a * .7, rr = (Math.random() * 2 - 1) * a * .07;
+            wrap.style.translate = rx.toFixed(1) + 'px ' + ry.toFixed(1) + 'px';
+            wrap.style.rotate = rr.toFixed(2) + 'deg';
+            gate.style.translate = (rx * .35).toFixed(1) + 'px ' + (ry * .3).toFixed(1) + 'px';
+        }, function () {
+            wrap.style.translate = ''; wrap.style.rotate = ''; gate.style.translate = '';
+            throwDown();
+        });
+    }
+
+    function throwDown() {
+        chain.classList.remove('taut', 'violent');
+        chain.classList.add('snap'); chainEnd.classList.add('snap');
+        SND.snap(); SND.fling();
+        var my = maxY();
+        tween(750, function (t) {
+            var e = t * t * t;
+            setY(my * e);
+            wrap.style.translate = '0 ' + (46 * e).toFixed(1) + 'px';
+            wrap.style.rotate = (-1.2 * e).toFixed(2) + 'deg';
+        }, function () {
+            setY(my);
+            SND.thud(); setTimeout(SND.thud, 140);
+            tween(900, function (t) {
+                var d = Math.exp(-5 * t) * Math.cos(t * Math.PI * 3.5);
+                wrap.style.translate = '0 ' + (46 * d).toFixed(1) + 'px';
+                wrap.style.rotate = (-1.2 * d).toFixed(2) + 'deg';
+            }, function () {
+                wrap.style.translate = ''; wrap.style.rotate = '';
+                eachLk('remove', 'strain');
+                gate.classList.remove('alarm', 'long');
+                gate.classList.add('lifted'); SND.lift();
+                setTimeout(function () { unlockScroll(); manifest(false); }, 900);
+            });
+        });
+    }
+
+
+    /* ---------- click handling ---------- */
+
+    var lastId = null, lastTime = 0;
+
+    document.addEventListener("click", function (e) {
+        if (state.step >= 3 || busy) return;
+
+        var t = e.target;
+        if (!(t instanceof Element)) return;
+
+        var hot = t.closest("[data-hs]");
+        if (!hot) return;
+
+        var id = parseInt(hot.getAttribute("data-hs"), 10);
+        var now = Date.now();
+
+        // a double-click on the same spot counts once
+        if (id === lastId && now - lastTime < 700) { lastTime = now; return; }
+        lastId = id; lastTime = now;
+
+        if (id === state.step + 1) {
+            var i = state.step;
+            state.step++;
+            busy = true;
+            reel(function () {                                   // first the chain reels the user up...
+                engage(i, function () {                          // ...then the lock goes through its sequence
+                    paintMarks();
+                    if (state.step === 3) finale(); else bump(-6, 800);
+                }, function () {
+                    if (state.step < 3) { unlockScroll(); busy = false; }
+                });
+            });
+        } else if (state.step !== 0) {
+            state.step = 0;
+            paintMarks();
+            fail();
+        }
+    });
+
+    document.addEventListener("synoptics:extracted", function () {
+        state.extracted = true;
+        saveState();
+    });
+
+    // returning visitor who already completed the sequence
+    if (state.step === 3) manifest(true);
+
+
+    /* ---------- small console message ---------- */
+
+    console.log(
+        "%cSYNOPTICS // VISITOR RECORDS",
+        "color: #bd8580; font-family: monospace;"
+    );
+
+    console.log("Some entries could not be recovered.");
+
+})();
+
+</script>
+
+</body>
+</html>
