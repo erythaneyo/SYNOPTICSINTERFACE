@@ -302,6 +302,16 @@ body.compOn #computerBg { display: block; }
   #finalConnect { opacity: 1; }
 }
 
+/* the organ calls attention to itself: a ring spreads from it and the word under it lights up */
+#organ.call::before, #organ.call::after { content: ""; position: absolute; left: 12%; right: 12%; top: 6%; bottom: 10%; border-radius: 50%;
+  border: 2px solid rgba(255, 120, 120, .6); pointer-events: none; animation: organCall 1.3s ease-out infinite; }
+#organ.call::after { animation-delay: .65s; }
+@keyframes organCall { 0% { transform: scale(.8); opacity: .95; } 100% { transform: scale(1.35); opacity: 0; } }
+#organHint { font-size: 12px; letter-spacing: 5px; color: rgba(255, 190, 180, .8); }
+#organ.call #organHint { color: #ffe0d8; text-shadow: 0 0 10px rgba(255, 50, 50, .95), 0 0 3px #000; opacity: 1; }
+#organ.used:not(.call) #organHint { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #organ.call::before, #organ.call::after { animation: none; opacity: .5; } }
+
 </style>
 </head>
 
@@ -2135,247 +2145,335 @@ const Descent = (() => {
 
 /* ==========================================================================
    13. THE COMPUTER: takes over the whole page
-   A plain terminal: type, press Enter. `connect` brings out six levers that
-   have to be pulled by hand. When the last one is down the page comes apart.
+   Commands are typed, but they are carried out by pressing something that is
+   alive. `connect` brings out a crank that has to be turned by hand.
    ========================================================================== */
 
-/* ---- lava: a small canvas, drawn from a pre-made noise field, scaled up by the browser ---- */
-const Lava = (() => {
-  const cv = $("lava"), c = cv.getContext("2d"), W = 176, H = 99, NS = 128;
-  cv.width = W; cv.height = H;
-  const img = c.createImageData(W, H), px = new Uint32Array(img.data.buffer);
-  const F1 = new Float32Array(NS * NS), F2 = new Float32Array(NS * NS), lut = new Uint32Array(256);
-  let built = false, t = 0, level = 0, goalV = 0, rate = 1.1, on = false, acc = 0;
+/* ---- vessels that belong to the machine: around the organ and the crank ---- */
+const CompVeins = (() => {
+  const A = $("cvA"), B = $("cvB");
+  let list = [], dmax = 1, shown = 0, anchors = [], seedN = 0;
+  const ca = () => A.getContext("2d"), cb = () => B.getContext("2d");
 
+  function size() {
+    const s = Math.min(devicePixelRatio || 1, 1.5);
+    A.width = B.width = Math.round(innerWidth * s); A.height = B.height = Math.round(innerHeight * s);
+    return s;
+  }
   function build() {
-    // periodic value noise, so the field tiles and can scroll forever
-    const hsh = (a, b, p, s) => { a = ((a % p) + p) % p; b = ((b % p) + p) % p; let n = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + s) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
-    const pn = (x, y, p, s) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-      return hsh(xi, yi, p, s) * (1 - u) * (1 - v) + hsh(xi + 1, yi, p, s) * u * (1 - v) + hsh(xi, yi + 1, p, s) * (1 - u) * v + hsh(xi + 1, yi + 1, p, s) * u * v; };
-    [[F1, 7, 3], [F2, 11, 5]].forEach(([F, seed, base]) => {
-      for (let y = 0; y < NS; y++) for (let x = 0; x < NS; x++) {
-        let s = 0, a = 0.5, f = 1;
-        for (let o = 0; o < 4; o++) { s += a * pn(x / NS * base * f, y / NS * base * f, base * f, seed * 131 + o); f *= 2; a *= 0.5; }
-        F[y * NS + x] = s / 0.9375;
+    const s = size(), u = Math.min(innerWidth, innerHeight) / 900 * s, R = Vessels.rng(2210 + seedN);
+    list = [];
+    anchors.forEach(a => {
+      for (let i = 0; i < a.n; i++) {
+        const ang = a.from + (a.to - a.from) * ((i + R(0.1, 0.9)) / a.n);
+        Vessels.grow(list, R, { x: a.x * s, y: a.y * s, ang, len: a.len * s * R(0.6, 1.1), r0: a.r * u * R(0.7, 1.2), depth: a.depth || 2, step: 7 * u, wander: 0.075, tail: 0.3, swell: 1.3, bulge: 1.2, deep: R() < 0.2 });
       }
     });
-    // heat -> colour: dark clot, crimson, wet flesh, hot rim
-    const stops = [[0, 12, 0, 3], [0.28, 74, 4, 14], [0.55, 146, 18, 30], [0.8, 212, 64, 54], [1, 255, 156, 124]];
-    for (let i = 0; i < 256; i++) {
-      const h = i / 255; let k = 0; while (k < stops.length - 2 && h > stops[k + 1][0]) k++;
-      const a = stops[k], b = stops[k + 1], q = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
-      lut[i] = (Math.round(a[1] + (b[1] - a[1]) * q)) | (Math.round(a[2] + (b[2] - a[2]) * q) << 8) | (Math.round(a[3] + (b[3] - a[3]) * q) << 16);
-    }
-    built = true;
+    Vessels.anastomose(list, R, Math.round(list.length / 7), 60 * u, u);
+    dmax = Vessels.maxD(list); shown = 0;
+    ca().clearRect(0, 0, A.width, A.height); cb().clearRect(0, 0, B.width, B.height);
+    Vessels.reset(list);
   }
-  const samp = (F, u, v) => {                          // bilinear, wrapping
-    const x = (u - Math.floor(u)) * NS, y = (v - Math.floor(v)) * NS, xi = x | 0, yi = y | 0, xf = x - xi, yf = y - yi, x1 = (xi + 1) & (NS - 1), y1 = (yi + 1) & (NS - 1);
-    return (F[yi * NS + xi] * (1 - xf) + F[yi * NS + x1] * xf) * (1 - yf) + (F[y1 * NS + xi] * (1 - xf) + F[y1 * NS + x1] * xf) * yf;
-  };
-
-  function render(pulse) {
-    for (let y = 0; y < H; y++) {
-      const v = y / H, up = 1 - v;
-      for (let x = 0; x < W; x++) {
-        const u = x / W;
-        const a = samp(F1, u + t * 0.010, v * 1.2 - t * 0.022), b = samp(F2, u * 2 - t * 0.017, v * 2.4 - t * 0.011);
-        const cov = level * 1.7 - 0.55 - up + (a * 0.62 + b * 0.38 - 0.5) * 0.9 + pulse * 0.05;       // lava rises from the bottom
-        if (cov <= 0) { px[y * W + x] = 0; continue; }
-        const rim = cov < 0.14 ? 1 - cov / 0.14 : 0, crust = Math.abs(b - 0.5) < 0.022 ? 0.6 : 1;
-        const heat = Math.min(1, (0.26 + cov * 0.5 + rim * 0.38 + (b - 0.5) * 0.34) * crust);
-        px[y * W + x] = ((cov > 0.16 ? 255 : (cov / 0.16 * 255) | 0) << 24) | lut[(heat * 255) | 0];
-      }
-    }
-    c.putImageData(img, 0, 0);
+  function reveal(a) {
+    if (a <= shown) return; shown = a;
+    Vessels.paint(ca(), list, "A", a * dmax, 1.0, 1.0);
+    Vessels.paint(cb(), list, "B", a * dmax, 1.22, 1.5);
   }
-
   return {
-    start() { if (!built) build(); on = true; cv.parentNode.classList.add("lava"); },
-    goal(v, r) { goalV = v; if (r) rate = r; },
-    get level() { return level; },
-    frame(dt, L) {
-      if (!on) return;
-      level += (goalV - level) * Math.min(1, dt * rate); t += dt; acc += dt;
-      if (acc > 0.045) { acc = 0; render(L.squeeze); }            // ~22 fps is plenty for something this slow
-    }
+    set(newAnchors, startAt = 0) { anchors = newAnchors; seedN++; build(); reveal(startAt); },
+    reveal,
+    get shown() { return shown; },
+    pulse(sq, k) { B.style.opacity = (sq * (0.4 + 0.5 * k)).toFixed(3); }
   };
 })();
 
 
-/* ---- the handshake: six levers ---- */
-const Rig = (() => {
-  const comp = $("computer"), root = $("rig"), bank = $("levers"), bar = $("meterFill"), meter = $("meter"), glow = $("meterGlow"), label = $("stageTxt"), final = $("finalConnect");
-  const STAGES = ["Initializing neural interface", "Establishing vascular communication", "Synchronizing biological signals", "Establishing neural handshake", "Awaiting host response", "Synchronizing consciousness", "Connection established"];
-  const N = 6;
-  const VMAX = [1.25, 1.1, 0.95, 0.85, 0.7, 0.55];         // the fastest each lever may travel, in full pulls per second. It is the same however hard you drag.
-  const STALLS = { 2: 1300, 4: 4800 };                      // after this many levers: the next one is jammed for this long (the second is the heart stopping)
-  const levers = [];
-  let on = false, done = false, cur = 0, stage = -1, stalled = 0, drag = false, keyPull = false, tgt = 0, grab = 0, shown = 0, lastBar = -1, tick = -1, glitching = false;
-  let ks = 40, travel = 100;
+/* ---- the organ that executes a command ---- */
+const Organ = (() => {
+  const btn = $("organ"), cv = $("organCv"), c = cv.getContext("2d");
+  let press = 0, pt = 0, sq = 0, time = 0, hidden = true, onExec = null, twitchT = 0, callT = 0;
+  const R = Vessels.rng(881);
+  const pores = Array.from({ length: 46 }, () => ({ a: R(0, 6.283), d: R(0.25, 0.95), s: R(0.5, 1.7) }));
+  const wrinkles = Array.from({ length: 14 }, () => ({ a: R(0, 6.283), l: R(0.5, 0.95), w: R(0.7, 1.8) }));
+  const lobes = Array.from({ length: 5 }, () => ({ f: R(2, 7), p: R(0, 6.283), a: R(0.025, 0.065) }));
+  let dpr = 1;
 
-  function build() {
-    bank.textContent = "";
-    for (let i = 0; i < N; i++) {
-      const el = document.createElement("div"); el.className = "lv off";
-      el.innerHTML = '<div class="slot"><i class="fill"></i><i class="cord"></i></div><b class="knob"></b>';
-      bank.appendChild(el);
-      levers.push({ el, knob: el.querySelector(".knob"), fill: el.querySelector(".fill"), cord: el.querySelector(".cord"), pos: 0, drawn: -1, locked: false });
-    }
-  }
   function layout() {
-    const r = levers[0].el.getBoundingClientRect();
-    ks = Math.round(r.width * 0.86); travel = r.height - ks - 8;
-    bank.style.setProperty("--ks", ks + "px");
-    levers.forEach(l => { l.drawn = -1; paint(l); });
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = btn.clientWidth, h = btn.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   }
-  function paint(l) {
-    if (Math.abs(l.pos - l.drawn) < 0.0004) return; l.drawn = l.pos;
-    l.knob.style.transform = "translate3d(0," + (l.pos * travel).toFixed(1) + "px,0)";
-    const s = "scaleY(" + l.pos.toFixed(4) + ")"; l.cord.style.transform = s; l.fill.style.transform = s;
+
+  function draw() {
+    const w = cv.width, h = cv.height; c.clearRect(0, 0, w, h);
+    const cx = w * 0.5, cy = h * 0.52, base = Math.min(w, h * 1.25) * 0.4;
+    const sw = 1 + sq * 0.05 - press * 0.1, sh = 1 + sq * 0.05 - press * 0.16;
+    const rx = base * sw * 1.12, ry = base * sh * 0.92;
+    // body outline: a lumpy ellipse
+    const pts = [];
+    for (let i = 0; i < 72; i++) {
+      const a = i / 72 * 6.283; let k = 1;
+      lobes.forEach(l => k += l.a * Math.sin(a * l.f + l.p + time * 0.2));
+      pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]);
+    }
+    const path = () => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); };
+    // the swelling underneath
+    c.save(); c.shadowColor = "rgba(0,0,0,.7)"; c.shadowBlur = base * 0.35; c.shadowOffsetY = base * 0.12;
+    path(); c.fillStyle = "#2a050c"; c.fill(); c.restore();
+    // flesh
+    let g = c.createRadialGradient(cx - rx * 0.28, cy - ry * 0.4, base * 0.05, cx, cy, base * 1.25);
+    g.addColorStop(0, press > 0.4 ? "#8a343e" : "#bb5a62"); g.addColorStop(0.35, press > 0.4 ? "#6a1d2a" : "#8a2736"); g.addColorStop(0.75, "#4a0d19"); g.addColorStop(1, "#210409");
+    path(); c.fillStyle = g; c.fill();
+    c.save(); path(); c.clip();
+    // pores and small blemishes
+    pores.forEach(p => { const x = cx + Math.cos(p.a) * rx * p.d, y = cy + Math.sin(p.a) * ry * p.d; c.fillStyle = "rgba(20,0,6,.45)"; c.beginPath(); c.ellipse(x, y, p.s * dpr, p.s * 0.7 * dpr, p.a, 0, 6.283); c.fill(); });
+    // folds running into the centre: they draw in as the thing is pressed
+    const mouth = base * (0.2 + 0.1 * (1 - press)) * (1 + sq * 0.1);
+    wrinkles.forEach(wk => {
+      c.strokeStyle = "rgba(25,2,8," + (0.35 + 0.25 * press) + ")"; c.lineWidth = wk.w * dpr; c.lineCap = "round";
+      c.beginPath(); c.moveTo(cx + Math.cos(wk.a) * mouth * 1.1, cy + Math.sin(wk.a) * mouth * 0.9);
+      c.quadraticCurveTo(cx + Math.cos(wk.a + 0.25) * rx * wk.l * 0.7, cy + Math.sin(wk.a + 0.25) * ry * wk.l * 0.7, cx + Math.cos(wk.a + 0.1) * rx * wk.l, cy + Math.sin(wk.a + 0.1) * ry * wk.l); c.stroke();
+    });
+    // a little vein under the skin
+    c.strokeStyle = "rgba(70,25,80,.55)"; c.lineWidth = 2.2 * dpr;
+    c.beginPath(); c.moveTo(cx - rx * 0.9, cy + ry * 0.2); c.bezierCurveTo(cx - rx * 0.4, cy - ry * 0.5, cx + rx * 0.1, cy + ry * 0.6, cx + rx * 0.9, cy - ry * 0.1); c.stroke();
+    // the opening
+    g = c.createRadialGradient(cx, cy, 0, cx, cy, mouth * 1.2); g.addColorStop(0, "#050001"); g.addColorStop(0.7, "#12020a"); g.addColorStop(1, "rgba(60,5,15,.0)");
+    c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, mouth * 1.15, mouth * 0.85 * (1 - press * 0.5), 0, 0, 6.283); c.fill();
+    c.strokeStyle = "rgba(160,60,70,.55)"; c.lineWidth = 2 * dpr; c.beginPath(); c.ellipse(cx, cy, mouth * 1.18, mouth * 0.88 * (1 - press * 0.5), 0, 0, 6.283); c.stroke();
+    // wet light
+    g = c.createRadialGradient(cx - rx * 0.35, cy - ry * 0.55, 0, cx - rx * 0.35, cy - ry * 0.55, base * 0.7); g.addColorStop(0, "rgba(255,225,215,.55)"); g.addColorStop(0.25, "rgba(255,190,180,.18)"); g.addColorStop(1, "rgba(255,150,150,0)");
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = "rgba(255,245,240,.7)"; c.beginPath(); c.ellipse(cx - rx * 0.42, cy - ry * 0.62, base * 0.07, base * 0.035, -0.5, 0, 6.283); c.fill();
+    c.restore();
+    path(); c.strokeStyle = "rgba(12,0,4,.8)"; c.lineWidth = 3 * dpr; c.stroke();
   }
-  function wake(i) {
-    levers.forEach((l, k) => { l.el.classList.toggle("off", k > i); l.el.classList.toggle("on", k === i && !l.locked); l.el.classList.toggle("set", l.locked); l.el.tabIndex = k === i ? 0 : -1; });
+
+  function frame(dt, L) {
+    if (hidden) return;
+    time += dt; sq = L.squeeze;
+    pt = twitchT > 0 ? Math.max(pt, 0.75) : pt;
+    if (twitchT > 0) twitchT -= dt;
+    press += (pt - press) * Math.min(1, dt * 22);
+    draw();
   }
+  Life.frame.push(frame);
+
+  function down() { if (hidden) return; pt = 1; btn.classList.remove("call"); Sound.sfx("squish"); }
+  function up(exec) { if (hidden) return; pt = 0; if (exec && onExec) setTimeout(onExec, 90); }
+  btn.addEventListener("pointerdown", e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); down(); });
+  btn.addEventListener("pointerup", e => { const r = btn.getBoundingClientRect(); up(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom); });
+  btn.addEventListener("pointercancel", () => up(false));
+  btn.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); down(); } });
+  btn.addEventListener("keyup", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); up(true); } });
+  btn.addEventListener("click", e => e.preventDefault());
+  addEventListener("resize", () => { if (!hidden) layout(); });
+
+  return {
+    show(fn) { onExec = fn; hidden = false; btn.hidden = false; layout(); },
+    hide() { hidden = true; btn.hidden = true; },
+    twitch() { twitchT = 0.22; Sound.sfx("squish"); },
+    // ring and glow around it: it is the thing to press
+    call(ms) { btn.classList.add("call"); clearTimeout(callT); callT = setTimeout(() => btn.classList.remove("call"), ms); },
+    get center() { const r = btn.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  };
+})();
+
+
+/* ---- the crank: turned by hand, it forces the connection ---- */
+const Rig = (() => {
+  const root = $("rig"), cv = $("crankCv"), c = cv.getContext("2d"), bar = $("meterFill"), meter = $("meter"), label = $("stageTxt"), final = $("finalConnect");
+  const STAGES = [
+    { at: 0.00, t: "Initializing neural interface" },
+    { at: 0.12, t: "Establishing vascular communication" },
+    { at: 0.26, t: "Synchronizing biological signals" },
+    { at: 0.42, t: "Establishing neural handshake" },
+    { at: 0.58, t: "Awaiting host response" },
+    { at: 0.76, t: "Synchronizing consciousness" },
+    { at: 1.00, t: "Connection established" }
+  ];
+  const STALLS = [{ at: 0.33, ms: 1300 }, { at: 0.585, ms: 4200, long: true }, { at: 0.88, ms: 1700 }];
+  const TURNS = 5;
+  let on = false, progress = 0, floor = 0, knob = -1.2, target = -1.2, dragging = false, stage = -1, stalled = 0, stallIdx = 0, done = false;
+  let size = 300, hub = { x: 0, y: 0 }, time = 0, sq = 0, lag = 0, dpr = 1, lastTick = 0, strain = 0, abn = 0;
+  const R = Vessels.rng(4040);
+  const fibres = Array.from({ length: 9 }, () => ({ o: R(-1, 1), w: R(0.6, 1.6), a: R(0.2, 0.55) }));
+
+  function layout() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    size = Math.min(Math.round(Math.min(innerWidth, innerHeight) * 0.62), 400);
+    cv.style.width = cv.style.height = size + "px"; cv.width = cv.height = Math.round(size * dpr);
+    const r = cv.getBoundingClientRect(); hub = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  const armLen = () => size * 0.33;
+  const knobPos = () => ({ x: hub.x + Math.cos(knob) * armLen(), y: hub.y + Math.sin(knob) * armLen() });
+
   function setStage(i) {
     if (i === stage) return; stage = i;
-    label.textContent = STAGES[i] + (i === N ? "." : "...");
     label.classList.remove("swap"); void label.offsetWidth; label.classList.add("swap");
-    comp.dataset.stage = i;
+    label.textContent = STAGES[i].t + (i === STAGES.length - 1 ? "." : "...");
+    root.dataset.stage = i; $("computer").dataset.stage = i; if (i >= 2) $("computer").classList.add("flesh");
+    if (i > 0) Sound.sfx("squish");
+    Border.boost(0.55 + 0.45 * (i / (STAGES.length - 1)));
+    // each stage the machine's own vessels reach further
+    CompVeins.reveal(Math.min(1, 0.18 + 0.82 * (i / (STAGES.length - 1))));
   }
-  function glitch(ms) { glitching = true; comp.classList.add("glitch"); setTimeout(() => { comp.classList.remove("glitch"); glitching = false; }, ms); }
 
-  function lock(l) {
-    l.locked = true; l.pos = 1; paint(l); drag = false; keyPull = false;
-    l.el.classList.remove("on", "grab", "strain"); l.el.classList.add("set", "snap"); setTimeout(() => l.el.classList.remove("snap"), 420);
-    Sound.sfx("clunk"); if (navigator.vibrate) { try { navigator.vibrate(14); } catch (e) {} }
-    cur++; setStage(cur);
-    if (cur >= N) { wake(N); finish(); return; }
-    wake(cur);
-    const s = STALLS[cur];
-    if (s) {
-      stalled = s; levers[cur].el.classList.add("jam");
-      if (cur === 4) { Life.hold = true; Life.boostK = 0; comp.classList.add("dead"); glitch(260); }
+  function shortest(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+
+  function drawCrank() {
+    const s = cv.width, k = dpr, cx = s / 2, cy = s / 2, L = armLen() * k;
+    c.clearRect(0, 0, s, s);
+    const hubR = s * 0.11 * (1 + sq * 0.04), kx = cx + Math.cos(knob) * L, ky = cy + Math.sin(knob) * L;
+    const shake = stalled > 0 ? (Math.random() - 0.5) * 3 * k : 0;
+    // the plate: a ring of swollen tissue the mechanism is rooted in
+    let g = c.createRadialGradient(cx - hubR, cy - hubR, hubR * 0.4, cx, cy, s * 0.42);
+    g.addColorStop(0, "rgba(120,36,46,.95)"); g.addColorStop(0.5, "rgba(70,12,24,.95)"); g.addColorStop(0.9, "rgba(36,4,12,.7)"); g.addColorStop(1, "rgba(36,4,12,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, s * 0.42 * (1 + sq * 0.012), 0, 6.283); c.fill();
+    // the tendon cords that hold the hub in place and stretch as it turns
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * 6.283 + 0.4 + knob * 0.1, rr = s * 0.4;
+      c.strokeStyle = "rgba(190,150,140,.5)"; c.lineWidth = 3 * k;
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * hubR * 1.1, cy + Math.sin(a) * hubR * 1.1); c.lineTo(cx + Math.cos(a + 0.05) * rr, cy + Math.sin(a + 0.05) * rr); c.stroke();
+    }
+    // the arm: a tendon, wide at the hub, tapering to the knob
+    const ax = Math.cos(knob), ay = Math.sin(knob), nx = -ay, ny = ax, w0 = hubR * 0.7, w1 = hubR * 0.38;
+    c.beginPath();
+    c.moveTo(cx + nx * w0, cy + ny * w0); c.lineTo(kx + nx * w1, ky + ny * w1); c.lineTo(kx - nx * w1, ky - ny * w1); c.lineTo(cx - nx * w0, cy - ny * w0); c.closePath();
+    g = c.createLinearGradient(cx + nx * w0, cy + ny * w0, cx - nx * w0, cy - ny * w0);
+    g.addColorStop(0, "#d2b3a8"); g.addColorStop(0.45, "#a97c76"); g.addColorStop(1, "#4a2326");
+    c.fillStyle = g; c.fill(); c.strokeStyle = "rgba(20,2,6,.8)"; c.lineWidth = 2 * k; c.stroke();
+    fibres.forEach(f => {                                                       // the grain of the tendon
+      c.strokeStyle = "rgba(255,230,215," + f.a * 0.5 + ")"; c.lineWidth = f.w * k;
+      c.beginPath(); c.moveTo(cx + nx * w0 * f.o * 0.8, cy + ny * w0 * f.o * 0.8); c.lineTo(kx + nx * w1 * f.o * 0.8, ky + ny * w1 * f.o * 0.8); c.stroke();
+    });
+    c.strokeStyle = "rgba(80,30,110,.7)"; c.lineWidth = 3 * k;                    // a vein along it
+    c.beginPath(); c.moveTo(cx + nx * w0 * 0.2, cy + ny * w0 * 0.2); c.quadraticCurveTo((cx + kx) / 2 + nx * w0 * 0.5, (cy + ky) / 2 + ny * w0 * 0.5, kx + nx * w1 * 0.1, ky + ny * w1 * 0.1); c.stroke();
+    // the hub
+    g = c.createRadialGradient(cx - hubR * 0.35, cy - hubR * 0.45, hubR * 0.1, cx, cy, hubR * 1.15);
+    g.addColorStop(0, "#c46a70"); g.addColorStop(0.5, "#7d2432"); g.addColorStop(1, "#2a050d");
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, hubR, 0, 6.283); c.fill(); c.strokeStyle = "rgba(10,0,3,.85)"; c.lineWidth = 3 * k; c.stroke();
+    c.fillStyle = "rgba(255,225,215,.5)"; c.beginPath(); c.ellipse(cx - hubR * 0.35, cy - hubR * 0.45, hubR * 0.28, hubR * 0.14, -0.6, 0, 6.283); c.fill();
+    // the knob: a gland on the end of the arm
+    const kr = s * 0.075 * (1 + sq * 0.06 + strain * 0.1);
+    g = c.createRadialGradient(kx - kr * 0.35 + shake, ky - kr * 0.4, kr * 0.1, kx + shake, ky, kr * 1.1);
+    g.addColorStop(0, dragging ? "#e0848a" : "#c26068"); g.addColorStop(0.55, "#8a2a38"); g.addColorStop(1, "#3a0812");
+    c.fillStyle = g; c.beginPath(); c.arc(kx + shake, ky, kr, 0, 6.283); c.fill(); c.strokeStyle = "rgba(12,0,4,.85)"; c.lineWidth = 3 * k; c.stroke();
+    c.fillStyle = "rgba(255,235,225,.6)"; c.beginPath(); c.ellipse(kx - kr * 0.32 + shake, ky - kr * 0.42, kr * 0.3, kr * 0.15, -0.6, 0, 6.283); c.fill();
+    // the strain between the hand and the knob when it will not follow
+    if (dragging && lag > 0.12) {
+      const px = hub.x + Math.cos(target) * (armLen() * 1.05), py = hub.y + Math.sin(target) * (armLen() * 1.05);
+      c.strokeStyle = "rgba(210,120,120," + Math.min(0.8, lag) + ")"; c.lineWidth = 2 * k; c.setLineDash([4 * k, 5 * k]);
+      c.beginPath(); c.moveTo(kx, ky); c.lineTo((px - hub.x) * k + cx, (py - hub.y) * k + cy); c.stroke(); c.setLineDash([]);
     }
   }
 
   function frame(dt, L) {
     if (!on) return;
-    Lava.frame(dt, L);
-    const l = levers[cur];
-    if (l && !done) {
-      if (stalled > 0) {
-        stalled -= dt * 1000;
-        if (stalled <= 0) {
-          stalled = 0; l.el.classList.remove("jam");
-          if (Life.hold) { Life.hold = false; Life.beats = Math.ceil(Life.beats); comp.classList.remove("dead"); Sound.sfx("strain"); Life.boostK = 0.55; }
+    time += dt; sq = L.squeeze; lastTick += dt;
+    const resist = 1 - 0.65 * progress;                                     // it gets harder to turn
+    const maxW = (stalled > 0 ? 0.0 : 6.5 * resist + 1.4);                  // radians per second the knob will turn
+    if (stalled > 0) { stalled -= dt * 1000; strain = Math.min(1, strain + dt * 3); if (stalled <= 0) { stalled = 0; Life.hold = false; Life.boostK = 0.8; Sound.sfx("strain"); } }
+    else strain = Math.max(0, strain - dt * 2);
+    lag = 0;
+    if (dragging && !done) {
+      const diff = shortest(target - knob), step = Math.max(-maxW * dt, Math.min(maxW * dt, diff));
+      lag = Math.min(1, Math.abs(diff - step) / 0.9);
+      if (stalled <= 0) {
+        knob += step;
+        const dp = step / (2 * Math.PI * TURNS);
+        if (dp > 0) progress += dp; else progress = Math.max(floor, progress + dp * 0.55);
+        if (Math.floor(knob * 4 / Math.PI) !== Math.floor((knob - step) * 4 / Math.PI) && Math.abs(step) > 0.003) Sound.sfx("crank");
+        // a stall interrupts the turning: the knob jams, the heart misses
+        const s = STALLS[stallIdx];
+        if (s && progress >= s.at) {
+          progress = s.at; stallIdx++; stalled = s.ms;
+          if (s.long) { Life.hold = true; Life.boostK = 0; abn = 1; Sound.sfx("strain"); }
+          else { Life.hold = true; setTimeout(() => { Life.hold = false; }, 500); }
         }
-      } else {
-        const want = drag ? tgt : (keyPull ? 1 : 0);
-        // the limit: this is as fast as it will go, whatever the hand does. It sticks half way, then gives.
-        let v = VMAX[cur] * (l.pos > 0.42 && l.pos < 0.62 ? 0.5 : (l.pos >= 0.62 ? 1.2 : 1));
-        if (want < l.pos) v = 1.5;                                                  // let go and it draws back up
-        const d = want - l.pos, step = Math.max(-v * dt, Math.min(v * dt, d));
-        l.pos = Math.max(0, Math.min(1, l.pos + step)); paint(l);
-        const strain = drag && d - step > 0.1;
-        if (strain !== l.strain) { l.strain = strain; l.el.classList.toggle("strain", strain); }
-        const tk = Math.floor(l.pos * 10);
-        if (tk !== tick) { if (tk > tick && step > 0) Sound.sfx("tick", l.pos); tick = tk; }
-        if (l.pos >= 0.985) lock(l);
+        if (progress >= 1) { progress = 1; finish(); }
       }
+    } else if (!done) {
+      strain = Math.max(0, strain - dt * 2);
     }
-    // progress: the bar goes where the levers go
-    const cl = levers[Math.min(cur, N - 1)], prog = Math.min(1, (cur + (cur < N && cl && !cl.locked ? cl.pos : 0)) / N);
-    shown += (prog - shown) * Math.min(1, dt * 9);
-    if (Math.abs(shown - lastBar) > 0.0008) { lastBar = shown; bar.style.width = (shown * 100).toFixed(2) + "%"; }
-    if (!done) {
-      Lava.goal(shown * 0.36);
-      if (!Life.hold) Life.boostK = 0.3 + 0.7 * shown;
-      if (!glitching && Math.random() < dt * (0.1 + shown * 1.3)) glitch(70 + Math.random() * 170);
-    }
+    // the knob never springs back: it stays where it was left
+    let i = 0; for (let k = 0; k < STAGES.length; k++) if (progress >= STAGES[k].at - 1e-6 && !(k === STAGES.length - 1 && !done)) i = k;
+    if (i !== stage && !done) { setStage(i); floor = Math.max(floor, STAGES[i].at); }
+    // visuals follow the work
+    bar.style.width = (progress * 100).toFixed(2) + "%";
+    meter.style.setProperty("--beat", sq.toFixed(3));
+    meter.style.setProperty("--p", progress.toFixed(3));
+    $("computer").style.setProperty("--prog", progress.toFixed(3));
+    $("computer").style.setProperty("--beat", sq.toFixed(3));
+    CompVeins.pulse(sq, progress);
+    abn = Math.max(0, abn - dt * 0.35);
+    // visual abnormalities: more often, and stranger, the further along it is
+    if (!done && Math.random() < dt * (0.15 + progress * 1.4) && !$("computer").classList.contains("glitch")) glitch(80 + Math.random() * 180);
+    drawCrank();
   }
   Life.frame.push(frame);
 
-  // the bar beats with the heart (compositor-only: transform and opacity)
-  Life.beat.push(() => {
-    if (!on || Life.hold || reducedMotion) return;
-    meter.animate([{ transform: "scaleY(1)" }, { transform: "scaleY(1.9)", offset: 0.14 }, { transform: "scaleY(1)", offset: 0.3 }, { transform: "scaleY(1.45)", offset: 0.42 }, { transform: "scaleY(1)" }], { duration: 760, easing: "ease-out" });
-    glow.animate([{ opacity: 0 }, { opacity: 0.95, offset: 0.14 }, { opacity: 0.1, offset: 0.3 }, { opacity: 0.55, offset: 0.42 }, { opacity: 0 }], { duration: 760, easing: "ease-out" });
-  });
+  function glitch(ms) {
+    const el = $("computer"); el.classList.add("glitch");
+    setTimeout(() => el.classList.remove("glitch"), ms);
+  }
 
-  // ---- hands
-  const slotRect = l => l.el.getBoundingClientRect();
-  bank.addEventListener("pointerdown", e => {
-    if (!on || done || drag) return;
-    const l = levers[cur]; if (!l) return;
-    const r = slotRect(l);
-    if (e.clientX < r.left - 16 || e.clientX > r.right + 16) return;
-    if (stalled > 0) { l.el.classList.remove("jam"); void l.el.offsetWidth; l.el.classList.add("jam"); Sound.sfx("thud"); return; }
-    const ky = r.top + 4 + ks / 2 + l.pos * travel;
-    if (Math.abs(e.clientY - ky) > ks * 1.1 + 16) return;              // take hold of the knob
-    e.preventDefault(); grab = e.clientY - ky; tgt = l.pos; drag = true;
-    try { bank.setPointerCapture(e.pointerId); } catch (err) {}
-    l.el.classList.add("grab");
-  });
-  bank.addEventListener("pointermove", e => {
-    if (!drag) return; const l = levers[cur], r = slotRect(l);
-    tgt = Math.max(0, Math.min(1, (e.clientY - grab - (r.top + 4 + ks / 2)) / travel));
-  });
-  const release = () => { if (!drag) return; drag = false; const l = levers[cur]; if (l) l.el.classList.remove("grab", "strain"); };
-  bank.addEventListener("pointerup", release); bank.addEventListener("pointercancel", release);
-  // keys: hold Down or Space to pull (the same limit applies)
-  const pullKey = e => e.key === "ArrowDown" || e.key === " " || e.key === "Enter";
-  addEventListener("keydown", e => { if (on && !done && pullKey(e) && !(e.target.closest && e.target.closest("#finalConnect"))) { e.preventDefault(); keyPull = true; } });
-  addEventListener("keyup", e => { if (pullKey(e)) keyPull = false; });
-  addEventListener("resize", () => { if (on && levers.length) layout(); });
-
-  // ---- the end
   async function typeAfter(lines) {
     const box = $("afterTxt");
     for (const l of lines) {
       const [text, cls] = Array.isArray(l) ? l : [l, ""];
       const p = document.createElement("p"); if (cls) p.className = cls; box.appendChild(p);
-      if (!text) { p.innerHTML = "&nbsp;"; await sleep(reducedMotion ? 0 : 450); continue; }
-      for (const ch of text) { p.textContent += ch; await sleep(reducedMotion ? 0 : 36); }
-      await sleep(reducedMotion ? 0 : 700);
+      if (!text) { p.innerHTML = "&nbsp;"; await sleep(reducedMotion ? 0 : 500); continue; }
+      for (const ch of text) { p.textContent += ch; await sleep(reducedMotion ? 0 : 38); }
+      await sleep(reducedMotion ? 0 : 750);
     }
   }
 
-  function collapse() {
-    comp.classList.add("collapsing");
-    const R = (a, b) => a + Math.random() * (b - a), vh = innerHeight, pieces = [];
-    $("term").querySelectorAll("p").forEach(p => { const r = p.getBoundingClientRect(); if (r.bottom > 0 && r.top < vh && r.height) pieces.push([p, r.top / vh]); });
-    levers.forEach(l => pieces.push([l.el, 0.45])); pieces.push([meter, 0.62], [label, 0.3]);
-    pieces.forEach(([el, y]) => {
-      el.style.setProperty("--dx", R(-160, 160).toFixed(0) + "px"); el.style.setProperty("--rot", R(-38, 38).toFixed(0) + "deg");
-      el.style.setProperty("--dur", R(1.3, 2.5).toFixed(2) + "s"); el.style.setProperty("--delay", (R(0, 0.9) + (1 - y) * 0.5).toFixed(2) + "s");
-      el.style.setProperty("--ox", R(0, 100).toFixed(0) + "%");
-      el.classList.add("fall");
-    });
+  async function finish() {
+    if (done) return; done = true; dragging = false; setStage(STAGES.length - 1);
+    root.classList.add("done");
+    // it is quiet for a moment. then it notices.
+    Life.hold = true; Life.boostK = 0; await sleep(reducedMotion ? 300 : 2300);
+    Life.hold = false; Life.boostK = 1; Life.beats = Math.ceil(Life.beats);
+    Border.boost(1); CompVeins.reveal(1); $("computer").classList.add("noticed"); Sound.sfx("tear");
+    await sleep(reducedMotion ? 200 : 2200);
+    await typeAfter(COMPUTER.finale || []);
+    final.hidden = false;
+    final.focus({ preventScroll: true });
   }
 
-  async function finish() {
-    done = true; shown = 1; bar.style.width = "100%";
-    // the machine goes quiet. then it notices.
-    Life.hold = true; Life.boostK = 0; glitch(200);
-    await sleep(reducedMotion ? 300 : 2600);
-    Life.hold = false; Life.boostK = 1; Life.beats = Math.ceil(Life.beats);
-    comp.classList.add("quake"); Sound.sfx("tear"); Lava.goal(1.6, 0.9);
-    await sleep(reducedMotion ? 200 : 1500);
-    collapse(); Sound.sfx("tear");
-    await sleep(reducedMotion ? 300 : 3300);
-    root.classList.add("over"); comp.classList.add("gone"); comp.classList.remove("quake");
-    await sleep(reducedMotion ? 100 : 900);
-    await typeAfter(COMPUTER.finale || []);
-    final.hidden = false; final.focus({ preventScroll: true });
-  }
+  // ---- pointer
+  function ptr(e) { return { x: e.clientX, y: e.clientY }; }
+  cv.addEventListener("pointerdown", e => {
+    if (!on || done) return;
+    const p = ptr(e), k = knobPos(), r = size * 0.14;
+    if (Math.hypot(p.x - k.x, p.y - k.y) > r * 1.5 && Math.hypot(p.x - hub.x, p.y - hub.y) > armLen() * 1.3) return;
+    e.preventDefault(); cv.setPointerCapture(e.pointerId); dragging = true; cv.classList.add("grab");
+    target = Math.atan2(p.y - hub.y, p.x - hub.x);
+  });
+  cv.addEventListener("pointermove", e => { if (!dragging) return; const p = ptr(e); target = Math.atan2(p.y - hub.y, p.x - hub.x); });
+  const release = () => { dragging = false; cv.classList.remove("grab"); };
+  cv.addEventListener("pointerup", release); cv.addEventListener("pointercancel", release);
+  // keyboard: arrow keys or space turn it, for those who cannot drag
+  addEventListener("keydown", e => {
+    if (!on || done || stalled > 0) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") { e.preventDefault(); dragging = true; target = knob + 0.35; setTimeout(() => dragging = false, 120); }
+  });
+  addEventListener("resize", () => { if (on) layout(); });
+
   final.addEventListener("click", () => { final.disabled = true; location.href = COMPUTER.after.href || "index.html"; });
 
   return {
     start() {
       if (on) return; on = true;
-      comp.classList.add("rig"); Terminal.dim();
-      build(); root.hidden = false; layout(); wake(0);
-      Lava.start(); setStage(0); Life.boostK = 0.3; Sound.zone("core");
+      root.hidden = false; $("computer").classList.add("rig");
+      layout(); Organ.hide(); Terminal.dim();
+      const c0 = hub;
+      CompVeins.set([
+        { x: c0.x, y: c0.y, n: 16, from: 0, to: 6.283, len: Math.min(innerWidth, innerHeight) * 0.5, r: 11, depth: 3 },
+        { x: c0.x, y: c0.y, n: 6, from: 0, to: 6.283, len: Math.min(innerWidth, innerHeight) * 0.3, r: 5, depth: 2 }
+      ], 0);
+      setStage(0); Life.boostK = 0.3; Sound.zone("core");
       requestAnimationFrame(() => root.classList.add("in"));
     }
   };
@@ -2403,7 +2501,7 @@ const Terminal = (() => {
 
   function run(line) {
     const [name, ...args] = line.trim().split(/\s+/);
-    if (!name) return;
+    if (!name) { Organ.twitch(); return; }
     api.print(COMPUTER.host + ":/> " + line, "echo");
     if (name !== "connect") COMPUTER.armed = false;
     const cmd = COMPUTER.commands[name];
@@ -2411,13 +2509,21 @@ const Terminal = (() => {
     else api.print("command not found: " + name, "err");
   }
 
+  function positionVeins() {
+    const o = Organ.center, W = innerWidth, H = innerHeight;
+    CompVeins.set([
+      { x: o.x, y: o.y, n: 7, from: Math.PI * 0.55, to: Math.PI * 1.45, len: Math.min(W, H) * 0.42, r: 6.5, depth: 2 },
+      { x: W + 6, y: H * 0.22, n: 4, from: Math.PI * 0.8, to: Math.PI * 1.15, len: W * 0.22, r: 7, depth: 2 },
+      { x: -6, y: H * 0.78, n: 4, from: -0.3, to: 0.3, len: W * 0.18, r: 7, depth: 2 }
+    ], 1);
+  }
+
   async function start() {
     if (started) return; started = true;
     $("ui").classList.add("gone");
-    Sound.zone("computer"); Life.setLoc(0.62);
+    Sound.zone("computer"); Life.setLoc(1);
     await sleep(reducedMotion ? 200 : 2200);       // the interface fades away first
-    $("ui").style.display = "none"; Life.off = true; document.body.classList.add("compOn");     // nothing behind this screen is drawn any more
-    root.classList.add("on", "boot");
+    root.classList.add("on", "boot"); document.body.classList.add("compOn");
     await sleep(reducedMotion ? 100 : 900);
     root.classList.remove("boot");
     await api.type(COMPUTER.boot.map(l => l), 160);
@@ -2426,19 +2532,25 @@ const Terminal = (() => {
     inputRow.firstChild.textContent = COMPUTER.host + ":/>";
     out.appendChild(inputRow); input = inputRow.querySelector("input");
     quick = document.createElement("div"); quick.id = "quick";
-    ["help", "ls", "connect"].forEach(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => { run(c); input.focus(); }; quick.appendChild(b); });
+    ["help", "ls", "connect"].forEach(c => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => { input.value = c; input.focus(); Organ.call(4000); }; quick.appendChild(b); });
     out.appendChild(quick);
+    // Enter no longer runs anything: the command is carried out by the organ
+    const exec = () => { $("organ").classList.add("used"); const v = input.value; if (v.trim()) { history.push(v); hi = history.length; } input.value = ""; run(v); out.scrollTop = out.scrollHeight; if (!locked) input.focus({ preventScroll: true }); };
+    Organ.show(exec); positionVeins(); Organ.call(9000);
     input.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.keyCode === 13) { e.preventDefault(); const v = input.value; if (v.trim()) { history.push(v); hi = history.length; } input.value = ""; run(v); out.scrollTop = out.scrollHeight; }
+      if (e.key === "Enter") { e.preventDefault(); Organ.twitch(); Organ.call(4000); }
       else if (e.key === "ArrowUp") { e.preventDefault(); if (hi > 0) input.value = history[--hi]; }
       else if (e.key === "ArrowDown") { e.preventDefault(); input.value = hi < history.length - 1 ? history[++hi] : (hi = history.length, ""); }
     });
-    root.addEventListener("click", () => { if (!locked && input && !getSelection().toString()) input.focus(); });
+    root.addEventListener("click", e => { if (!locked && input && !e.target.closest("#organ") && !getSelection().toString()) input.focus(); });
     input.focus();
+    addEventListener("resize", () => { if (!locked) positionVeins(); });
   }
 
   return { start, dim() { locked = true; if (inputRow) inputRow.remove(); if (quick) quick.remove(); root.classList.add("dimmed"); } };
 })();
+
+
 
 /* ==========================================================================
    14. START
